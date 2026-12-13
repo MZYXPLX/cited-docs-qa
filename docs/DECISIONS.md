@@ -1,0 +1,33 @@
+# Decisions
+
+**Confirmed** means the owner chose it. **Default** means a working assumption: build on it only after the owner confirms, or when the milestone that needs it arrives and the owner has been asked.
+
+To change a decision, edit its row. If it changes a rule, update `CLAUDE.md` in the same commit.
+
+## Confirmed
+
+| ID | Decision | Confirmed |
+|---|---|---|
+| D1 | Back end in Python 3.12 + FastAPI (uv, pytest, ruff). Front end in Next.js + React + TypeScript, Tailwind, Radix; API types generated from OpenAPI. The front end is the only visual interface, so it gets a real framework. | 14 Dec 2026 |
+| D2 | Postgres 16 + pgvector in local Docker for dev and CI; hosted Supabase only for the live demo (M5). | 14 Dec 2026 |
+| D3 | Claude for answers (Haiku default, Sonnet selectable) and Voyage AI for embeddings. Keys in `.env`, set by the owner. | 14 Dec 2026 |
+| D4 | Repo `MZYXPLX/cited-docs-qa`, public from the start. | 14 Dec 2026 |
+| D5 | Hybrid retrieval (pgvector cosine + Postgres full-text, merged with RRF) with a confidence threshold that produces "I don't know". | 14 Dec 2026 |
+| D6 | Core sources: PDF, Markdown/HTML, help-centre sitemap crawl. Google Drive is a stretch goal. | 14 Dec 2026 |
+| D7 | Tracing in our own `traces` table plus a Traces screen; Langfuse export optional later. | 14 Dec 2026 |
+| D8 | Public-facing, so the no-vibe-coded-look rules apply to the UI and README. | 14 Dec 2026 |
+| D9 | Screens first: all screens built with invented data (milestone S1) and approved by the owner before retrieval work. | 14 Dec 2026 |
+
+## Defaults awaiting confirmation
+
+| ID | Decision | Default | Needed by |
+|---|---|---|---|
+| D10 | Sample corpus for demo and evals | A public, freely licensed handbook (e.g. GitLab handbook pages) plus a public help centre | M1 |
+| D11 | Front-end hosting | Vercel (free tier); back end on Fly.io or Render | M5 |
+| D12 | Sign-in for the web page | None until M4; then simple email magic link or a demo user switcher | M4 |
+
+## Rejected or superseded
+
+| ID | Decision | Why |
+|---|---|---|
+| D1a | Plain HTML + HTMX served by FastAPI | Superseded by D1: the web page is the only visual interface and must look polished. |
