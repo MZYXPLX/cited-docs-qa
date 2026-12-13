@@ -6,15 +6,15 @@ Keep this page short and true. Only the PM edits it; workers log their work in `
 
 ## Where we are
 
-- **Phase:** set-up. Brief and records written; no code yet.
-- **Current milestone:** M0 Setup, not started. Next: S1 Screens with invented data.
+- **Phase:** set-up. M0 worker prompted.
+- **Current milestone:** M0 Setup, in progress. Next: S1 Screens with invented data.
 - **Scope:** cited document Q&A (web + Slack) with evals and tracing; details in `CLAUDE.md`.
 
 ## Current task
 
 | Task | Branch | Prompt issued | State |
 |---|---|---|---|
-| M0 Setup | `m0-setup` | not yet | waiting on owner set-up |
+| M0 Setup | `m0-setup` | 14 Dec 2026 | prompted |
 
 States: prompted, in review, accepted, rejected.
 
@@ -24,8 +24,8 @@ States: prompted, in review, accepted, rejected.
 
 ## Next
 
-1. Owner installs Python 3.12 and uv, and gets Anthropic and Voyage API keys.
-2. PM starts the M0 worker (Sonnet class).
+1. M0 worker builds the skeleton and CI; PM verifies and merges.
+2. S1 screens with invented data (no API keys needed). Keys needed from M1 on; owner adds them last.
 
 ## Known issues
 
@@ -38,6 +38,5 @@ States: prompted, in review, accepted, rejected.
 
 ## Blocked on the owner
 
-- Python 3.12 and uv installed.
 - Anthropic API key and Voyage AI key, put in `backend/.env` by the owner (never in chat).
-- Slack test workspace (needed by M3).
+- Slack test workspace (needed by M3). Keys are needed from M1 on; the owner adds them last..
