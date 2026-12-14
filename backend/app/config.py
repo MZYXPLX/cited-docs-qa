@@ -113,9 +113,12 @@ class Settings(BaseSettings):
     help_centre_prefix: str | None = None
     eval_reports_dir: Path | None = None  # when empty, evals/reports in this repository
 
-    # Not used yet (the Slack bot is still to come). The Settings screen says if they are set.
+    # For `cited slack`: the bot token (xoxb-) and the app-level token (xapp-). The Settings
+    # screen says whether they are set.
     slack_bot_token: SecretStr | None = None
     slack_app_token: SecretStr | None = None
+    # Where the web page is. When set, sources in Slack link to their passage there.
+    web_base_url: str | None = Field(default=None, pattern=r"^https?://")
 
     @model_validator(mode="after")
     def check_chunk_sizes(self) -> "Settings":

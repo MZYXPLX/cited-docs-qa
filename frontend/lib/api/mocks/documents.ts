@@ -1,4 +1,5 @@
 // Invented data for a fictional logistics company. Nothing here is real.
+import { NotFoundError } from "../errors";
 import type { DocumentSummary, Passage } from "../types";
 
 export const organisation = "Corvale Freight";
@@ -155,7 +156,7 @@ export const chunks: Chunk[] = [
 
 export function findChunk(chunkId: string): Chunk {
   const chunk = chunks.find((c) => c.chunkId === chunkId);
-  if (!chunk) throw new Error(`No passage with id ${chunkId}.`);
+  if (!chunk) throw new NotFoundError(`No passage with id ${chunkId}.`);
   return chunk;
 }
 

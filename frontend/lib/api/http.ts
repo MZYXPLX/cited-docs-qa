@@ -1,6 +1,7 @@
 // The real client: each ApiClient function against the back end. The `ApiClient` annotation on
 // `api` is the check that none is missing, since the file would not type-check without it.
 import type { ApiClient, UploadUpdate } from "./client";
+import { NotFoundError } from "./errors";
 import type { SyncStatus, TracePeriod } from "./types";
 
 const BASE = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/+$/, "");
@@ -20,7 +21,8 @@ function problem(status: number, body: string) {
   return `The answering service could not do that (status ${status}).`;
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+/** `gone` lists the statuses that mean the thing asked for is not there. */
+async function request<T>(path: string, init?: RequestInit, gone = [404]): Promise<T> {
   let response: Response;
   let body: string;
   try {
@@ -29,7 +31,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   } catch {
     throw new Error(UNREACHABLE);
   }
-  if (!response.ok) throw new Error(problem(response.status, body));
+  if (!response.ok) {
+    const Failure = gone.includes(response.status) ? NotFoundError : Error;
+    throw new Failure(problem(response.status, body));
+  }
   return JSON.parse(body) as T;
 }
 
@@ -74,7 +79,8 @@ function upload(file: File, index: number, onUpdate: (update: UploadUpdate) => v
 export const api: ApiClient = {
   getAskOverview: () => request("/overview/ask"),
   ask: (question) => send("POST", "/ask", { question }),
-  getSourcePassage: (chunkId) => request(`/passages/${id(chunkId)}`),
+  // 422 is what a mangled id in a link gets, and there is no passage behind that either.
+  getSourcePassage: (chunkId) => request(`/passages/${id(chunkId)}`, {}, [404, 422]),
 
   listDocuments: () => request("/documents"),
   getFirstChunks: (documentId) => request(`/documents/${id(documentId)}/chunks`),

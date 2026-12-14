@@ -22,10 +22,10 @@ export function Connections() {
         <div className="mt-3 divide-y divide-line rounded-md border border-line bg-surface">
           <Connection name="Slack" on={data.slack.connected} status={data.slack.connected ? "Connected" : "Not connected"}>
             <p className="text-ui text-ink-muted">
-              Once connected, staff can mention Cited Docs or send it a message. It replies in a thread, with the same
-              quoted sources as here.
+              {data.slack.connected
+                ? "Both tokens are set. While the bot is running, staff can mention Cited Docs or send it a message, and it replies in a thread with quoted sources."
+                : "To connect it, follow “Slack” in the project’s README."}
             </p>
-            {!data.slack.connected && <p className="mt-1 text-ui text-ink-muted">Connecting is not available yet.</p>}
           </Connection>
 
           <HelpCentreConnection source={source.data} />

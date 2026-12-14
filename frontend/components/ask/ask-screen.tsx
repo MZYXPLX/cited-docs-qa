@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ask, getAskOverview, usingSampleData, type AskOverview, type AskResult } from "@/lib/api";
 import { AnswerView } from "./answer-view";
 import { DocumentList } from "./document-list";
 import { count } from "./format";
+import { forgetLinkedPassage, LinkedPassage } from "./linked-passage";
 import { QuestionForm } from "./question-form";
 import { QuestionList } from "./question-list";
 import { RefusalView } from "./refusal-view";
@@ -48,7 +49,7 @@ export function AskScreen() {
   async function submit(text: string) {
     const question = text.trim();
     if (!question || request.status === "searching") return;
-    setSelection(null);
+    closePanel();
     setDraft("");
     setRequest({ status: "searching", question });
     window.scrollTo({ top: 0 });
@@ -68,6 +69,17 @@ export function AskScreen() {
   function open(next: Selection, from: HTMLElement) {
     opener.current = from;
     setSelection(next);
+  }
+
+  function openLinked(chunkId: string) {
+    // Nothing on the page opened this one, so closing it puts focus at the top of the content.
+    opener.current = document.getElementById("content");
+    setSelection({ tone: "linked", chunkId, marker: null });
+  }
+
+  function closePanel() {
+    setSelection(null);
+    forgetLinkedPassage();
   }
 
   function returnFocus() {
@@ -137,7 +149,7 @@ export function AskScreen() {
             ) : (
               <RefusalView
                 refusal={request.result}
-                openChunkId={selection?.passage.chunkId ?? null}
+                openChunkId={selection?.tone === "near" ? selection.passage.chunkId : null}
                 onOpen={(passage, from) => open({ passage, tone: "near", marker: null }, from)}
               />
             ))}
@@ -157,7 +169,10 @@ export function AskScreen() {
         )}
       </main>
 
-      <SourcePanel selection={selection} onClose={() => setSelection(null)} onReturnFocus={returnFocus} />
+      <SourcePanel selection={selection} onClose={closePanel} onReturnFocus={returnFocus} />
+      <Suspense fallback={null}>
+        <LinkedPassage onLink={openLinked} />
+      </Suspense>
     </div>
   );
 }

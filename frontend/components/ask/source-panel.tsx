@@ -4,15 +4,21 @@ import { ExternalLink } from "lucide-react";
 import { Dialog } from "radix-ui";
 import { useEffect, useRef, useState } from "react";
 import { PanelHeader, SidePanel } from "@/components/shell/side-panel";
-import { getSourcePassage, type Passage, type SourcePassage } from "@/lib/api";
+import { getSourcePassage, NotFoundError, type Passage, type SourcePassage } from "@/lib/api";
 
-export interface Selection {
-  passage: Passage;
-  /** "evidence" backs the answer. "near" was close but not enough. */
-  tone: "evidence" | "near";
-  /** Citation number, for evidence only. */
-  marker: number | null;
-}
+export type Selection =
+  | {
+      /** "evidence" backs the answer. "near" was close but not enough. */
+      tone: "evidence" | "near";
+      passage: Passage;
+      /** Citation number, for evidence only. */
+      marker: number | null;
+    }
+  /** Opened from a link: only the id is known, and no particular words are quoted. */
+  | { tone: "linked"; chunkId: string; marker: null };
+
+const chunkOf = (selection: Selection) =>
+  selection.tone === "linked" ? selection.chunkId : selection.passage.chunkId;
 
 interface Props {
   selection: Selection | null;
@@ -25,7 +31,7 @@ export function SourcePanel({ selection, onClose, onReturnFocus }: Props) {
   return (
     <SidePanel
       value={selection}
-      keyOf={({ passage }) => passage.chunkId}
+      keyOf={chunkOf}
       onClose={onClose}
       onReturnFocus={onReturnFocus}
     >
@@ -35,56 +41,67 @@ export function SourcePanel({ selection, onClose, onReturnFocus }: Props) {
 }
 
 function PanelBody({ selection }: { selection: Selection }) {
-  const { passage, tone, marker } = selection;
+  const chunkId = chunkOf(selection);
   const [source, setSource] = useState<SourcePassage | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<"gone" | "unreachable" | null>(null);
   const mark = useRef<HTMLElement>(null);
 
   useEffect(() => {
     let current = true;
-    getSourcePassage(passage.chunkId).then(
+    getSourcePassage(chunkId).then(
       (loaded) => current && setSource(loaded),
-      () => current && setFailed(true),
+      (error) => current && setFailure(error instanceof NotFoundError ? "gone" : "unreachable"),
     );
     return () => {
       current = false;
     };
-  }, [passage.chunkId]);
+  }, [chunkId]);
 
   useEffect(() => {
     mark.current?.scrollIntoView({ block: "nearest" });
   }, [source]);
 
+  // A link carries the id alone, so its title and place arrive with the passage.
+  const known = selection.tone === "linked" ? source : selection.passage;
+  const title = known?.documentTitle ?? (failure === "gone" ? "Passage not found" : "Source");
+  // With no quote to pick out, a linked passage is highlighted whole.
+  const [start, end] =
+    selection.tone === "linked"
+      ? [0, source?.text.length ?? 0]
+      : [selection.passage.startOffset, selection.passage.endOffset];
+
   return (
     <>
-      <PanelHeader title={passage.documentTitle} closeLabel="Close source">
+      <PanelHeader title={title} closeLabel="Close source">
         <Dialog.Description className="mt-0.5 flex flex-wrap gap-x-3 font-mono text-meta text-ink-muted">
-          {passage.page !== null && <span>page {passage.page}</span>}
-          {passage.heading && <span>{passage.heading}</span>}
+          {known && known.page !== null && <span>page {known.page}</span>}
+          {known?.heading && <span>{known.heading}</span>}
         </Dialog.Description>
-        <p className="mt-2 text-ui text-ink-muted">
-          {tone === "evidence" ? `Quoted as source ${marker}.` : "Close to your question, but does not answer it."}
-        </p>
+        {failure !== "gone" && (
+          <p className="mt-2 text-ui text-ink-muted">
+            {selection.tone === "evidence" && `Quoted as source ${selection.marker}.`}
+            {selection.tone === "near" && "Close to your question, but does not answer it."}
+            {selection.tone === "linked" && "Opened from a link. The passage is highlighted."}
+          </p>
+        )}
       </PanelHeader>
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-canvas p-4">
         <div className="rounded-sm border border-line bg-surface px-5 py-6">
-          {failed ? (
-            <p className="text-ui">The passage could not be loaded. Close this and try again.</p>
-          ) : source ? (
+          {source ? (
             <div className="space-y-4 font-serif text-quote">
               <p className="text-ink-muted">{source.before}</p>
               <p>
-                {source.text.slice(0, passage.startOffset)}
+                {source.text.slice(0, start)}
                 <mark
                   ref={mark}
                   className={`box-decoration-clone rounded-sm py-0.5 text-ink ${
-                    tone === "evidence" ? "bg-highlight" : "bg-near"
+                    selection.tone === "near" ? "bg-near" : "bg-highlight"
                   }`}
                 >
-                  {source.text.slice(passage.startOffset, passage.endOffset)}
+                  {source.text.slice(start, end)}
                 </mark>
-                {source.text.slice(passage.endOffset)}
+                {source.text.slice(end)}
               </p>
               <p className="text-ink-muted">{source.after}</p>
               <p className="border-t border-line pt-3 font-mono text-meta break-all text-ink-muted">
@@ -92,23 +109,30 @@ function PanelBody({ selection }: { selection: Selection }) {
               </p>
             </div>
           ) : (
-            <p className="text-ui text-ink-muted" role="status">
-              Loading the passage
+            <p className={`text-ui ${failure ? "" : "text-ink-muted"}`} role="status">
+              {failure === "gone" && "This passage is no longer here. Its document may have been changed or removed."}
+              {failure === "unreachable" &&
+                (selection.tone === "linked"
+                  ? "The passage could not be loaded. Reload the page to try again."
+                  : "The passage could not be loaded. Close this and try again.")}
+              {!failure && "Loading the passage"}
             </p>
           )}
         </div>
       </div>
 
-      <div className="border-t border-line px-5 py-3">
-        {/* Does nothing until the documents themselves can be served. */}
-        <button
-          type="button"
-          className="inline-flex h-9 items-center gap-2 rounded-md border border-line-strong px-3 text-ui font-medium hover:bg-accent-wash"
-        >
-          <ExternalLink aria-hidden className="size-4" strokeWidth={1.75} />
-          Open document
-        </button>
-      </div>
+      {!failure && (
+        <div className="border-t border-line px-5 py-3">
+          {/* Does nothing until the documents themselves can be served. */}
+          <button
+            type="button"
+            className="inline-flex h-9 items-center gap-2 rounded-md border border-line-strong px-3 text-ui font-medium hover:bg-accent-wash"
+          >
+            <ExternalLink aria-hidden className="size-4" strokeWidth={1.75} />
+            Open document
+          </button>
+        </div>
+      )}
     </>
   );
 }
