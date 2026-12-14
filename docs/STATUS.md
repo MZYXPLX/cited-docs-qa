@@ -6,8 +6,8 @@ Keep this page short and true. Only the PM edits it; workers log their work in `
 
 ## Where we are
 
-- **Phase:** back end. M0 and S1 done; M1 and M2 built, their exit checks wait on the API keys.
-- **Current milestone:** M4 Freshness + permissions (M3 built; its exit check waits on keys and Slack).
+- **Phase:** build complete once PR #12 merges. M0, S1 and M4 done; M1, M2, M3 and M5 built, and their exit checks wait on the owner (keys, Slack, hosting accounts).
+- **Current milestone:** M5 Showcase: deploy, real eval numbers, README screenshots.
 - **Scope:** cited document Q&A (web + Slack) with evals and tracing; details in `CLAUDE.md`.
 - **Working mode (D15):** the PM runs the project to completion, approves screens and settles defaults; the owner is asked only for actions only they can take.
 
@@ -15,15 +15,9 @@ Keep this page short and true. Only the PM edits it; workers log their work in `
 
 | Task | Branch | Prompt issued | State |
 |---|---|---|---|
-| M1: schema, loaders, chunking, embeddings, hybrid search, CLI, corpus sources | `m1-ingest` | 14 Dec 2026 | merged (PR #6); exit check waits on the Voyage key |
-| M2: answer pipeline, citation check, "I don't know", traces, API, 56-question eval | `m2-answers` | 14 Dec 2026 | merged (PR #7); real eval waits on both keys |
-| M3a: connect the screens to the API | `m3-connect` | 14 Dec 2026 | merged (PR #8) |
-| M3b: Slack bot, passage links on the web page | `m3-slack` | 14 Dec 2026 | in review (PR #9): PM checks passed (ruff, 210 tests, front-end checks) |
-| M4: freshness and access by group | `m4-access` | 14 Dec 2026 | merged (PR #10) |
-| M5a: demo mode and deploy config (back end) | `m5-showcase` | 14 Dec 2026 | in review: PM checks passed (ruff, 264 tests) |
-| M5b part 1: privacy, terms, footer, metadata, visitor id | `m5-showcase` | 14 Dec 2026 | in review: PM checks passed (front-end checks) |
-| M5b part 2: demo-mode states on the screens | `m5-demo-screens` | 14 Dec 2026 | prompted |
-| M5c: README showcase pass | `m5-demo-screens` | 14 Dec 2026 | prompted |
+| M1 to M4 | `m1-ingest` to `m4-access` | 14 Dec 2026 | merged (PRs #6 to #10) |
+| M5a + M5b part 1: demo mode, deploy config, privacy, terms, metadata | `m5-showcase` | 14 Dec 2026 | merged (PR #11) |
+| M5b part 2 + M5c: demo-mode screens, README, licence | `m5-demo-screens` | 14 Dec 2026 | in review (PR #12): PM checks passed (ruff, 272 tests, front-end checks, browser, diagram on GitHub) |
 
 States: prompted, in review, accepted, rejected.
 
@@ -37,14 +31,17 @@ States: prompted, in review, accepted, rejected.
 
 ## Next
 
-1. M4 (worker): freshness and access by group (D12, D16).
-2. M5: showcase, hosting, README, demo.
-3. Exit checks for M1 to M3 once the owner adds the keys and a Slack workspace: real ingest and search, full eval with numbers in the README, the same question on the web and in Slack.
+Once the owner has added the keys (PM does the rest):
+1. M1 exit: `cited fetch`, `cited ingest`, CLI searches with real embeddings.
+2. M2 exit: full eval, threshold picked from the sweep, `cited eval --update-readme`, numbers committed.
+3. M3 exit (needs the Slack app): the same question on the web and in Slack, both in Traces.
+4. M5 exit (needs Supabase, Render, Vercel accounts): deploy per the README, `cited seed-demo`, live demo line in the README, real screenshots or a GIF, a clean-clone run of the quickstart.
 
 ## Known issues
 
-- **The API has no sign-in** (D12). It must not be exposed publicly until M5 adds an access gate.
+- **No sign-in** (D12): local copies trust the demo person header. The public copy must run with `DEMO_MODE` on (D11), which `render.yaml` sets.
 - **Threshold 0.35 is uncalibrated** until a real eval run; the README explains the sweep.
+- **Documents ingested before M4** are not removed when their source goes until their folder or sitemap is ingested again.
 
 ## Risks
 
@@ -53,5 +50,6 @@ States: prompted, in review, accepted, rejected.
 
 ## Blocked on the owner
 
-- Voyage AI key (needed for the M1 exit check) and Anthropic API key (needed for M2), put in `backend/.env` by the owner (never in chat).
-- Slack test workspace (needed by M3).
+- Voyage AI key and Anthropic API key in `backend/.env` (never in chat). Unblocks M1 and M2 exits.
+- Slack app made from `slack/manifest.yaml`, tokens in `backend/.env`. Unblocks M3 exit.
+- Free accounts on Supabase, Render and Vercel (README, "Deploying the demo"). Unblocks M5 exit. A custom domain is optional and the owner's call.
