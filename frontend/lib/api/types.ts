@@ -13,7 +13,8 @@ export interface paths {
         put?: never;
         /**
          * Ask
-         * @description A cited answer, or "I don't know" with the closest passages.
+         * @description A cited answer, or "I don't know" with the closest passages, from the documents the
+         *     person may read.
          */
         post: operations["ask"];
         delete?: never;
@@ -31,7 +32,8 @@ export interface paths {
         };
         /**
          * Get Source Passage
-         * @description One passage with the text around it, for reading a quote in context.
+         * @description One passage with the text around it, for reading a quote in context. A passage the
+         *     person may not read is not found, as if it did not exist.
          */
         get: operations["getSourcePassage"];
         put?: never;
@@ -51,7 +53,8 @@ export interface paths {
         };
         /**
          * List Traces
-         * @description Questions asked, newest first. Times are UTC.
+         * @description Questions asked, newest first: the person's own, or everyone's for the administrator.
+         *     Times are UTC.
          */
         get: operations["listTraces"];
         put?: never;
@@ -71,7 +74,8 @@ export interface paths {
         };
         /**
          * Get Trace Summary
-         * @description Totals and latency over a period, for every channel but eval.
+         * @description Totals and latency over a period, for every channel but eval, over the traces the
+         *     person may look at.
          */
         get: operations["getTraceSummary"];
         put?: never;
@@ -89,7 +93,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Trace */
+        /**
+         * Get Trace
+         * @description One trace. Another person's is not found, unless the administrator asks.
+         */
         get: operations["getTrace"];
         put?: never;
         post?: never;
@@ -106,7 +113,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Ask Overview */
+        /**
+         * Get Ask Overview
+         * @description What the person can ask about: the documents they may read.
+         */
         get: operations["getAskOverview"];
         put?: never;
         post?: never;
@@ -125,14 +135,17 @@ export interface paths {
         };
         /**
          * List Documents
-         * @description Every document, newest first, including those still being read and those that failed.
+         * @description Every document the person may read, newest first, including those still being read and
+         *     those that failed.
          */
         get: operations["listDocuments"];
         put?: never;
         /**
          * Upload Document
          * @description Add one PDF, Markdown or HTML file. It is read at once and indexed after the reply; the
-         *     document list says when it is ready. A file with the same name replaces the earlier one.
+         *     document list says when it is ready. A file with the same name replaces an earlier one the
+         *     person may read, which keeps its groups; otherwise it is a new document. Only the
+         *     administrator may give it groups.
          */
         post: operations["uploadDocuments"];
         delete?: never;
@@ -150,7 +163,8 @@ export interface paths {
         };
         /**
          * Get First Chunks
-         * @description The opening passages of one document, in reading order.
+         * @description The opening passages of one document, in reading order. A document the person may not
+         *     read is not found.
          */
         get: operations["getFirstChunks"];
         put?: never;
@@ -289,6 +303,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List People
+         * @description The demo people the page can ask as, and the groups they are in. This is a demo switcher,
+         *     not sign-in (D12).
+         */
+        get: operations["listPeople"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/access": {
         parameters: {
             query?: never;
@@ -296,9 +331,34 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Access */
+        /**
+         * Get Access
+         * @description Groups, people and the groups of each document that has been read. The administrator
+         *     sees every one, including any no one can read, so that it can be given a group; anyone
+         *     else sees only the documents they may read.
+         */
         get: operations["getAccess"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/access/documents/{document_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Groups
+         * @description Choose which groups may read a document. It applies from the next question on.
+         */
+        put: operations["setDocumentGroups"];
         post?: never;
         delete?: never;
         options?: never;
@@ -315,7 +375,8 @@ export interface paths {
         };
         /**
          * Get Searchable Documents
-         * @description People arrive with access control; until then there is no one to ask about.
+         * @description Ids of the documents a search by this person can return, worked out with the same test
+         *     the search uses. Anyone may ask about themselves; only the administrator about others.
          */
         get: operations["getSearchableDocuments"];
         put?: never;
@@ -454,6 +515,11 @@ export interface components {
              * Format: binary
              */
             file: string;
+            /**
+             * Groups
+             * @description Who may read it. Without it, a new document joins Everyone.
+             */
+            groups?: string[] | null;
         };
         /** @enum {string} */
         Channel: "web" | "slack" | "cli" | "eval";
@@ -505,6 +571,18 @@ export interface components {
             /** Keys */
             keys: components["schemas"]["ServiceKey"][];
         };
+        /** DemoPeople */
+        DemoPeople: {
+            /** People */
+            people: components["schemas"]["Person"][];
+            /** Groups */
+            groups: components["schemas"]["AccessGroup"][];
+            /**
+             * Defaultpersonid
+             * @description Whom the API asks as when the page names no one.
+             */
+            defaultPersonId: string;
+        };
         /** DocumentChunk */
         DocumentChunk: {
             /**
@@ -518,6 +596,14 @@ export interface components {
             heading: string | null;
             /** Text */
             text: string;
+        };
+        /** DocumentGroups */
+        DocumentGroups: {
+            /**
+             * Groupids
+             * @description With none, no one can read the document.
+             */
+            groupIds: string[];
         };
         /** @enum {string} */
         DocumentKind: "pdf" | "help-page" | "markdown" | "html";
@@ -755,6 +841,11 @@ export interface components {
             pagesFound: number;
             /** Lastsyncedat */
             lastSyncedAt: string | null;
+            /**
+             * Synceveryminutes
+             * @description Null when it is synced only by hand.
+             */
+            syncEveryMinutes: number | null;
         };
         /** LatencyBucket */
         LatencyBucket: {
@@ -799,8 +890,16 @@ export interface components {
              * Format: date-time
              */
             addedAt: string;
-            /** Lastsyncedat */
+            /**
+             * Lastsyncedat
+             * @description When it was last read, changed or not.
+             */
             lastSyncedAt: string | null;
+            /**
+             * Updatedat
+             * @description When its text last changed. Null until it has been read.
+             */
+            updatedAt: string | null;
             status: components["schemas"]["DocumentStatus"];
         };
         /**
@@ -843,7 +942,10 @@ export interface components {
              */
             endOffset: number;
         };
-        /** Person */
+        /**
+         * Person
+         * @description A demo person (D12): whose access the page uses, not a signed-in account.
+         */
         Person: {
             /** Personid */
             personId: string;
@@ -851,6 +953,8 @@ export interface components {
             name: string;
             /** Groupids */
             groupIds: string[];
+            /** Isadmin */
+            isAdmin: boolean;
         };
         /** ProcessingStatus */
         ProcessingStatus: {
@@ -1033,6 +1137,11 @@ export interface components {
             /** Failedpages */
             failedPages: number;
             /**
+             * Removedpages
+             * @description Pages the sitemap no longer lists, now removed.
+             */
+            removedPages: number;
+            /**
              * Reason
              * @description Why the sync failed.
              */
@@ -1168,7 +1277,9 @@ export type BodyUploadDocuments = components['schemas']['Body_uploadDocuments'];
 export type Channel = components['schemas']['Channel'];
 export type Citation = components['schemas']['Citation'];
 export type Connections = components['schemas']['Connections'];
+export type DemoPeople = components['schemas']['DemoPeople'];
 export type DocumentChunk = components['schemas']['DocumentChunk'];
+export type DocumentGroups = components['schemas']['DocumentGroups'];
 export type DocumentKind = components['schemas']['DocumentKind'];
 export type DocumentStatus = components['schemas']['DocumentStatus'];
 export type DocumentSummary = components['schemas']['DocumentSummary'];
@@ -1218,7 +1329,10 @@ export interface operations {
     ask: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description The demo person to ask as (not sign-in). Without it, the default one. */
+                "X-Demo-Person"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1269,7 +1383,10 @@ export interface operations {
     getSourcePassage: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description The demo person to ask as (not sign-in). Without it, the default one. */
+                "X-Demo-Person"?: string | null;
+            };
             path: {
                 chunk_id: string;
             };
@@ -1316,7 +1433,10 @@ export interface operations {
                 /** @description IANA time zone that days and hours are counted in. */
                 tz?: string;
             };
-            header?: never;
+            header?: {
+                /** @description The demo person to ask as (not sign-in). Without it, the default one. */
+                "X-Demo-Person"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1349,7 +1469,10 @@ export interface operations {
                 /** @description IANA time zone that days and hours are counted in. */
                 tz?: string;
             };
-            header?: never;
+            header?: {
+                /** @description The demo person to ask as (not sign-in). Without it, the default one. */
+                "X-Demo-Person"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1378,7 +1501,10 @@ export interface operations {
     getTrace: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description The demo person to ask as (not sign-in). Without it, the default one. */
+                "X-Demo-Person"?: string | null;
+            };
             path: {
                 trace_id: string;
             };
@@ -1418,7 +1544,10 @@ export interface operations {
     getAskOverview: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description The demo person to ask as (not sign-in). Without it, the default one. */
+                "X-Demo-Person"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1433,12 +1562,24 @@ export interface operations {
                     "application/json": components["schemas"]["AskOverview"];
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
     listDocuments: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description The demo person to ask as (not sign-in). Without it, the default one. */
+                "X-Demo-Person"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1453,12 +1594,24 @@ export interface operations {
                     "application/json": components["schemas"]["LibraryDocument"][];
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
     uploadDocuments: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description The demo person to ask as (not sign-in). Without it, the default one. */
+                "X-Demo-Person"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1520,7 +1673,10 @@ export interface operations {
             query?: {
                 limit?: number;
             };
-            header?: never;
+            header?: {
+                /** @description The demo person to ask as (not sign-in). Without it, the default one. */
+                "X-Demo-Person"?: string | null;
+            };
             path: {
                 document_id: string;
             };
@@ -1560,7 +1716,10 @@ export interface operations {
     getSource: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description The demo person to ask as (not sign-in). Without it, the default one. */
+                "X-Demo-Person"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1575,12 +1734,24 @@ export interface operations {
                     "application/json": components["schemas"]["HelpCentreSource"];
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
     getSyncStatus: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description The demo person to ask as (not sign-in). Without it, the default one. */
+                "X-Demo-Person"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1595,12 +1766,24 @@ export interface operations {
                     "application/json": components["schemas"]["SyncStatus"];
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
     syncSource: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description The demo person to ask as (not sign-in). Without it, the default one. */
+                "X-Demo-Person"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1622,6 +1805,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
             /** @description Service Unavailable */
@@ -1759,7 +1951,10 @@ export interface operations {
     saveAnswerSettings: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description The demo person to ask as (not sign-in). Without it, the default one. */
+                "X-Demo-Person"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1780,6 +1975,15 @@ export interface operations {
             };
             /** @description Bad Request */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1818,7 +2022,7 @@ export interface operations {
             };
         };
     };
-    getAccess: {
+    listPeople: {
         parameters: {
             query?: never;
             header?: never;
@@ -1833,7 +2037,104 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/json": components["schemas"]["DemoPeople"];
+                };
+            };
+        };
+    };
+    getAccess: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The demo person to ask as (not sign-in). Without it, the default one. */
+                "X-Demo-Person"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
                     "application/json": components["schemas"]["AccessOverview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    setDocumentGroups: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The demo person to ask as (not sign-in). Without it, the default one. */
+                "X-Demo-Person"?: string | null;
+            };
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentGroups"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessDocument"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -1841,7 +2142,10 @@ export interface operations {
     getSearchableDocuments: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description The demo person to ask as (not sign-in). Without it, the default one. */
+                "X-Demo-Person"?: string | null;
+            };
             path: {
                 person_id: string;
             };
@@ -1856,6 +2160,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": string[];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
             /** @description Not Found */

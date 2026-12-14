@@ -1,10 +1,13 @@
 """The API application.
 
-There is no sign-in yet, so it must not be reachable from the public internet. What it does
-have keeps other web pages in the same browser from using it: the front end's origin is the only
-one allowed to read its replies, and no other origin may change anything.
+There is no sign-in: each request names a demo person in a header (D12), which anyone can
+change, so it must not be reachable from the public internet. What it does have keeps other web
+pages in the same browser from using it: the front end's origin is the only one allowed to read
+its replies, and no other origin may change anything.
 """
 
+import asyncio
+import contextlib
 import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
@@ -19,8 +22,10 @@ from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app import api, api_evals, api_library, api_settings
+from app.access import HEADER
 from app.config import WebSettings, get_settings
 from app.db import get_session
+from app.sync import sync_every
 
 logger = logging.getLogger(__name__)
 
@@ -30,8 +35,23 @@ _SAFE_METHODS = ("GET", "HEAD", "OPTIONS")
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    get_settings()  # Stop at start-up if a required setting is missing.
+    settings = get_settings()  # Stop at start-up if a required setting is missing.
+    schedule = None
+    if settings.help_centre_sync_minutes and settings.help_centre_sitemap_url:
+        logger.info("Syncing the help centre every %d minutes", settings.help_centre_sync_minutes)
+        schedule = asyncio.create_task(
+            sync_every(
+                settings.help_centre_sync_minutes * 60,
+                api_library.get_syncer(),
+                api_library.make_ingestor,
+                settings,
+            )
+        )
     yield
+    if schedule is not None:
+        schedule.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await schedule
 
 
 app = FastAPI(title="cited-docs-qa", lifespan=lifespan)
@@ -57,7 +77,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=ORIGINS,
     allow_methods=["GET", "POST", "PUT"],
-    allow_headers=["content-type"],
+    allow_headers=["content-type", HEADER],
 )
 
 

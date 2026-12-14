@@ -38,6 +38,10 @@ function compare({ key, direction }: Sort) {
 /** What an empty cell says: still coming, or never going to. */
 const missing = ({ status }: LibraryDocument) => (status.state === "processing" ? "pending" : "none");
 
+/** Whether the text last changed on an earlier day than the last sync, which is worth saying. */
+const changedEarlier = ({ updatedAt, lastSyncedAt }: LibraryDocument) =>
+  updatedAt !== null && lastSyncedAt !== null && date(updatedAt) !== date(lastSyncedAt);
+
 const CONTROL = "h-9 rounded-md border border-line-strong bg-surface text-ui";
 
 interface Props {
@@ -230,7 +234,13 @@ function Table({ documents, sort, onSort, openId, onOpen }: Props & { sort: Sort
               </td>
               <td className="px-2 py-3 font-mono text-meta leading-5">
                 {document.lastSyncedAt ? (
-                  date(document.lastSyncedAt)
+                  <>
+                    {date(document.lastSyncedAt)}
+                    {/* A sync that found the same text changes nothing, so say when it last did. */}
+                    {changedEarlier(document) && (
+                      <span className="block text-ink-muted">changed {date(document.updatedAt!)}</span>
+                    )}
+                  </>
                 ) : (
                   <span className="text-ink-muted">{missing(document)}</span>
                 )}
@@ -270,6 +280,7 @@ function List({ documents, openId, onOpen }: Props) {
                   <span>{label}</span>
                   {extent(document) && <span>{extent(document)}</span>}
                   {document.lastSyncedAt && <span>synced {date(document.lastSyncedAt)}</span>}
+                  {changedEarlier(document) && <span>changed {date(document.updatedAt!)}</span>}
                 </span>
                 {document.status.state === "failed" && (
                   <span className="mt-1 block text-ui text-danger">{document.status.reason}</span>

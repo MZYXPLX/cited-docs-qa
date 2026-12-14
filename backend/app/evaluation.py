@@ -22,6 +22,7 @@ from sqlalchemy import URL, Engine, create_engine, delete, make_url, select, tex
 from sqlalchemy.orm import Session
 
 from app import corpus
+from app.access import service_reader
 from app.answer import AnswerPipeline, Outcome
 from app.answerer import get_answerer
 from app.citations import find_quote
@@ -365,6 +366,9 @@ def run_eval(
     sources = {entry.file: entry.url for entry in manifest}
     titles = {entry.file: entry.title for entry in manifest}
     problems = check_snippets(pipeline.engine, items, sources)
+    # Every question is asked as the service person, who reads every document with a group.
+    with Session(pipeline.engine) as session:
+        reader = service_reader(session, settings)
 
     run = _Run()
     for number, item in enumerate(items, start=1):
@@ -375,7 +379,11 @@ def run_eval(
             )
             break
         outcome = pipeline.ask(
-            item.question, channel="eval", model=model, depth=settings.search_candidates
+            item.question,
+            channel="eval",
+            reader=reader,
+            model=model,
+            depth=settings.search_candidates,
         )
         result = _result(
             item,

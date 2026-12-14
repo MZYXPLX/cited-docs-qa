@@ -31,6 +31,8 @@ from app.sync import Syncer, SyncJob
 QUESTION = "How many unused days can I carry into the next leave year?"
 NOTES = b"# Gate codes\n\nThe gate code for the north depot changes every month."
 SITEMAP = "https://help.example.test/sitemap.xml"
+# Without a header, the screens ask as the default demo person, who is not the administrator.
+ADMIN = {"X-Demo-Person": "mei"}
 
 
 class Screens:
@@ -153,9 +155,11 @@ def test_the_library_lists_each_document_with_how_it_got_on(screens: Screens) ->
         "sizeBytes",
         "addedAt",
         "lastSyncedAt",
+        "updatedAt",
         "status",
     }
     assert handbook["status"] == {"state": "ready"}
+    assert handbook["updatedAt"] == handbook["lastSyncedAt"]  # read once, so changed then
     assert handbook["extent"]["unit"] == "section"
     assert handbook["chunkCount"] > 0 and handbook["sizeBytes"] > 0
     broken = documents["broken.pdf"]  # only the file's name, not its folder
@@ -284,7 +288,12 @@ def help_centre(*paths: str) -> dict[str, str]:
 def test_with_no_help_centre_set_up_there_is_nothing_to_sync(screens: Screens) -> None:
     source = screens.client.get("/source").json()
 
-    assert source == {"sitemapUrl": None, "pagesFound": 0, "lastSyncedAt": None}
+    assert source == {
+        "sitemapUrl": None,
+        "pagesFound": 0,
+        "lastSyncedAt": None,
+        "syncEveryMinutes": None,
+    }
     assert screens.client.post("/source/sync").status_code == 400
 
 
@@ -339,6 +348,7 @@ def add_trace(
     *,
     channel: str = "web",
     outcome: str = "answered",
+    person: str | None = "sam",  # whom the screens ask as by default
 ) -> None:
     with Session(engine) as session:
         session.add(
@@ -346,6 +356,7 @@ def add_trace(
                 created_at=at,
                 question="?",
                 channel=channel,
+                person_id=person,
                 outcome=outcome,
                 embedding_model="fake-words-v1",
                 generate_ms=ms,
@@ -517,8 +528,11 @@ def test_saved_answer_settings_apply_to_the_next_question(screens: Screens) -> N
     assert screens.ask(QUESTION)["status"] == "answered"
 
     wanted = {"model": "claude-sonnet-5-5", "confidenceThreshold": 1.0, "topK": 3}
-    saved = screens.client.put("/settings", json=wanted)
+    refused = screens.client.put("/settings", json=wanted)
+    saved = screens.client.put("/settings", json=wanted, headers=ADMIN)
 
+    assert refused.status_code == 403
+    assert refused.json()["detail"].startswith("Only an administrator can change this.")
     assert saved.status_code == 200, saved.text
     assert saved.json() == wanted
     assert screens.client.get("/settings").json()["settings"] == wanted
@@ -536,13 +550,13 @@ def test_answer_settings_out_of_range_are_refused(
 ) -> None:
     wanted = {"model": "claude-haiku-5-5", "confidenceThreshold": 0.5, "topK": 5} | change
 
-    assert screens.client.put("/settings", json=wanted).status_code == code
+    assert screens.client.put("/settings", json=wanted, headers=ADMIN).status_code == code
     assert screens.client.get("/settings").json()["settings"]["topK"] == 5
 
 
 def test_a_threshold_saved_for_another_embedding_model_is_not_used(screens: Screens) -> None:
     wanted = {"model": "claude-haiku-5-5", "confidenceThreshold": 0.9, "topK": 8}
-    screens.client.put("/settings", json=wanted)
+    screens.client.put("/settings", json=wanted, headers=ADMIN)
 
     with Session(screens.engine) as session:
         tuning = answer_settings.current(session, screens.settings, "voyage-4")
@@ -584,17 +598,6 @@ def test_slack_is_connected_once_both_tokens_are_set(
     assert screens.client.get("/connections").json()["slack"] == {"connected": connected}
 
 
-def test_access_is_a_placeholder_in_which_everyone_sees_everything(screens: Screens) -> None:
-    screens.library()
-
-    access = screens.client.get("/access").json()
-
-    groups = [group["groupId"] for group in access["groups"]]
-    assert groups and access["people"] == []
-    assert all(document["groupIds"] == groups for document in access["documents"])
-    assert screens.client.get("/access/people/sam/documents").status_code == 404
-
-
 # The whole application
 
 
@@ -615,9 +618,11 @@ def test_only_the_front_ends_origin_may_read_or_change(screens: Screens) -> None
     assert "access-control-allow-origin" not in preflight.headers
     assert upload.status_code == 403
     assert screens.documents() == {}
-    saved = screens.client.put("/settings", json=wanted, headers={"origin": ours})
+    saved = screens.client.put("/settings", json=wanted, headers={"origin": ours} | ADMIN)
     assert saved.status_code == 200
-    own = screens.client.put("/settings", json=wanted, headers={"origin": "http://testserver"})
+    own = screens.client.put(
+        "/settings", json=wanted, headers={"origin": "http://testserver"} | ADMIN
+    )
     assert own.status_code == 200  # the API's own documentation page
 
 

@@ -3,6 +3,7 @@ import { IBM_Plex_Mono, IBM_Plex_Sans, Newsreader } from "next/font/google";
 import { InlineScript } from "@/components/inline-script";
 import { Providers } from "@/components/providers";
 import { AppHeader } from "@/components/shell/app-header";
+import { PersonScope } from "@/components/shell/demo-person";
 import { themeScript } from "@/lib/theme";
 import "./globals.css";
 
@@ -33,7 +34,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           {/* One target for the skip link. Pages left behind stay in the document, hidden, so their
               own elements cannot carry the id. */}
           <div id="content" tabIndex={-1} className="outline-none">
-            {children}
+            <PersonScope>{children}</PersonScope>
           </div>
         </Providers>
       </body>

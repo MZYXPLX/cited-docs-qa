@@ -19,10 +19,21 @@ logger = logging.getLogger(__name__)
 
 _MAX_REDIRECTS = 5
 _MAX_SITEMAPS = 20
+_MAX_LISTED = 10_000  # pages a listing holds, however many are read
 
 
 class CrawlError(Exception):
     """A page or sitemap could not be fetched. The message is shown to the person who asked."""
+
+
+@dataclass(frozen=True)
+class Listing:
+    """The pages a sitemap lists, in its order."""
+
+    pages: list[str]
+    # Every sitemap was read and nothing was cut off, so a page missing from `pages` is no
+    # longer listed at all.
+    complete: bool
 
 
 @dataclass(frozen=True)
@@ -128,7 +139,17 @@ def crawl_sitemap(
 
     `prefix` keeps only paths that start with it, for example "/user/profile/".
     """
-    for url in _page_urls(client, sitemap_url, max_pages, prefix):
+    yield from fetch_pages(client, _page_urls(client, sitemap_url, max_pages, prefix).pages)
+
+
+def list_sitemap(client: PoliteClient, sitemap_url: str, *, prefix: str | None = None) -> Listing:
+    """Every page the sitemap lists that the crawler may read, up to a generous cap."""
+    return _page_urls(client, sitemap_url, _MAX_LISTED, prefix)
+
+
+def fetch_pages(client: PoliteClient, urls: list[str]) -> Iterator[Fetched | PageFailure]:
+    """The HTML pages among `urls`, and a failure for each that could not be fetched."""
+    for url in urls:
         try:
             page = client.get(url)
         except CrawlError as error:
@@ -142,13 +163,14 @@ def crawl_sitemap(
 
 def _page_urls(
     client: PoliteClient, sitemap_url: str, max_pages: int, prefix: str | None
-) -> list[str]:
+) -> Listing:
     host = _host(sitemap_url)
     queue = [sitemap_url]
     seen = {sitemap_url}
     pages: dict[str, None] = {}  # ordered and without repeats
     read = 0
-    while queue and read < _MAX_SITEMAPS and len(pages) < max_pages:
+    cut = False
+    while queue and read < _MAX_SITEMAPS and not cut:
         address = queue.pop(0)
         root = _parse_sitemap(client.get(address).content, client._max_bytes)
         read += 1
@@ -166,8 +188,9 @@ def _page_urls(
             elif (not prefix or urlsplit(url).path.startswith(prefix)) and client.allowed(url):
                 pages[url] = None
                 if len(pages) >= max_pages:
+                    cut = True
                     break
-    return list(pages)
+    return Listing(list(pages), complete=not queue and not cut)
 
 
 def _parse_sitemap(content: bytes, max_bytes: int) -> ElementTree.Element:

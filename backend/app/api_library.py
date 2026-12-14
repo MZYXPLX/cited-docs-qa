@@ -14,6 +14,7 @@ from fastapi import (
     APIRouter,
     BackgroundTasks,
     Depends,
+    Form,
     HTTPException,
     Query,
     UploadFile,
@@ -23,6 +24,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import corpus, evaluation
+from app.access import Reader, get_reader, unknown_groups, visible_to
 from app.config import Settings, get_settings
 from app.crawl import PoliteClient
 from app.db import get_engine, get_session
@@ -75,9 +77,13 @@ def _summary(document: Document) -> dict[str, Any]:
 def get_ask_overview(
     session: Annotated[Session, Depends(get_session)],
     settings: Annotated[Settings, Depends(get_settings)],
+    reader: Annotated[Reader, Depends(get_reader)],
 ) -> AskOverview:
+    """What the person can ask about: the documents they may read."""
     ready = session.scalars(
-        select(Document).where(Document.status == "ready").order_by(Document.title)
+        select(Document)
+        .where(Document.status == "ready", visible_to(reader, Document.id))
+        .order_by(Document.title)
     ).all()
     return AskOverview(
         organisation=settings.organisation,
@@ -114,12 +120,24 @@ def _examples(settings: Settings, sources: set[str]) -> list[ExampleQuestion]:
 
 
 @router.get("/documents", operation_id="listDocuments")
-def list_documents(session: Annotated[Session, Depends(get_session)]) -> list[LibraryDocument]:
-    """Every document, newest first, including those still being read and those that failed."""
+def list_documents(
+    session: Annotated[Session, Depends(get_session)],
+    reader: Annotated[Reader, Depends(get_reader)],
+) -> list[LibraryDocument]:
+    """Every document the person may read, newest first, including those still being read and
+    those that failed."""
     passages = dict(
-        session.execute(select(Chunk.document_id, func.count()).group_by(Chunk.document_id)).all()
+        session.execute(
+            select(Chunk.document_id, func.count())
+            .where(visible_to(reader, Chunk.document_id))
+            .group_by(Chunk.document_id)
+        ).all()
     )
-    documents = session.scalars(select(Document).order_by(Document.created_at.desc(), Document.id))
+    documents = session.scalars(
+        select(Document)
+        .where(visible_to(reader, Document.id))
+        .order_by(Document.created_at.desc(), Document.id)
+    )
     return [_library_document(document, passages.get(document.id, 0)) for document in documents]
 
 
@@ -142,6 +160,7 @@ def _library_document(document: Document, passages: int) -> LibraryDocument:
         size_bytes=document.size_bytes,
         added_at=document.created_at,
         last_synced_at=document.synced_at,
+        updated_at=document.updated_at,
         status=state,
     )
 
@@ -150,13 +169,21 @@ def _library_document(document: Document, passages: int) -> LibraryDocument:
 def get_first_chunks(
     document_id: uuid.UUID,
     session: Annotated[Session, Depends(get_session)],
+    reader: Annotated[Reader, Depends(get_reader)],
     limit: Annotated[int, Query(ge=1, le=20)] = 3,
 ) -> list[DocumentChunk]:
-    """The opening passages of one document, in reading order."""
-    if session.get(Document, document_id) is None:
+    """The opening passages of one document, in reading order. A document the person may not
+    read is not found."""
+    readable = select(Document.id).where(
+        Document.id == document_id, visible_to(reader, Document.id)
+    )
+    if session.scalar(readable) is None:
         raise HTTPException(404, "No such document.")
     chunks = session.scalars(
-        select(Chunk).where(Chunk.document_id == document_id).order_by(Chunk.ordinal).limit(limit)
+        select(Chunk)
+        .where(Chunk.document_id == document_id, visible_to(reader, Chunk.document_id))
+        .order_by(Chunk.ordinal)
+        .limit(limit)
     )
     return [
         DocumentChunk(
@@ -185,6 +212,11 @@ def _ingestor() -> Ingestor:
     return Ingestor(get_engine(), get_embedder(settings), settings, describe=_describe_failure)
 
 
+def make_ingestor() -> Ingestor:
+    """For the scheduled sync. Raises EmbeddingError when the key is missing."""
+    return _ingestor()
+
+
 def get_ingestor() -> Ingestor:
     try:
         return _ingestor()
@@ -195,6 +227,32 @@ def get_ingestor() -> Ingestor:
 def _file_name(raw: str | None) -> str:
     name = PurePosixPath((raw or "").replace("\\", "/")).name
     return "".join(char for char in name if char.isprintable()).strip()[-_MAX_NAME:]
+
+
+def _upload_source(session: Session, reader: Reader, name: str) -> str:
+    """Where an upload is stored: as `upload/<name>`, or as `upload/<key>/<name>` when that is
+    taken, both shown as the name alone.
+
+    It replaces an earlier upload of that name only if the person may read it (the
+    administrator, any). A document hidden from them is never changed, and since the upload
+    then becomes a document of its own, exactly as for a new name, nothing shows that the
+    hidden one exists.
+    """
+    plain = f"upload/{name}"
+    same_name = select(Document.source).where(
+        Document.source.startswith("upload/"),
+        # `name` holds no "/", so this is `plain` or `upload/<key>/<name>`, never another name.
+        Document.source.endswith(f"/{name}", autoescape=True),
+    )
+    if not reader.is_admin:
+        same_name = same_name.where(visible_to(reader, Document.id))
+    readable = session.scalars(
+        same_name.order_by(Document.source != plain, Document.created_at).limit(1)
+    ).first()
+    if readable is not None:
+        return readable
+    taken = session.scalar(select(Document.id).where(Document.source == plain)) is not None
+    return f"upload/{uuid.uuid4().hex}/{name}" if taken else plain
 
 
 @router.post(
@@ -208,9 +266,22 @@ def upload_document(
     background: BackgroundTasks,
     ingestor: Annotated[Ingestor, Depends(get_ingestor)],
     settings: Annotated[Settings, Depends(get_settings)],
+    session: Annotated[Session, Depends(get_session)],
+    reader: Annotated[Reader, Depends(get_reader)],
+    groups: Annotated[
+        list[str] | None,
+        Form(description="Who may read it. Without it, a new document joins Everyone."),
+    ] = None,
 ) -> UploadResult:
     """Add one PDF, Markdown or HTML file. It is read at once and indexed after the reply; the
-    document list says when it is ready. A file with the same name replaces the earlier one."""
+    document list says when it is ready. A file with the same name replaces an earlier one the
+    person may read, which keeps its groups; otherwise it is a new document. Only the
+    administrator may give it groups."""
+    if groups is not None:
+        if not reader.is_admin:
+            raise HTTPException(403, "Only an administrator can choose who may read a document.")
+        if unknown := unknown_groups(session, groups):
+            raise HTTPException(400, f"No such group: {', '.join(unknown)}.")
     name = _file_name(file.filename)
     if PurePosixPath(name).suffix.lower() not in SUPPORTED_EXTENSIONS:
         raise HTTPException(400, "Only PDF, Markdown and HTML files can be added.")
@@ -221,14 +292,14 @@ def upload_document(
         limit = settings.upload_max_bytes / 1_000_000
         raise HTTPException(413, f"The file is larger than {limit:g} MB.")
     try:
-        loaded = load_bytes(data, name=name, source=f"upload/{name}")
+        loaded = load_bytes(data, name=name, source=_upload_source(session, reader, name))
     except LoaderError as error:
         raise HTTPException(422, str(error)) from error
     except Exception as error:  # a file can be broken in more ways than a loader expects
         logger.warning("Could not read %s", name, exc_info=True)
         raise HTTPException(422, "The file could not be read.") from error
 
-    document_id, needed = ingestor.begin(loaded)
+    document_id, needed = ingestor.begin(loaded, groups=groups)
     if needed:
         background.add_task(ingestor.ingest, loaded)
     return UploadResult(document_id=document_id, status="processing" if needed else "ready")
@@ -250,18 +321,22 @@ def get_crawler(settings: Annotated[Settings, Depends(get_settings)]) -> PoliteC
 def get_source(
     session: Annotated[Session, Depends(get_session)],
     settings: Annotated[Settings, Depends(get_settings)],
+    reader: Annotated[Reader, Depends(get_reader)],
 ) -> HelpCentreSource:
-    return help_centre(session, settings)
+    return help_centre(session, settings, reader)
 
 
-def _sync_status(syncer: Syncer, session: Session, settings: Settings) -> SyncStatus:
+def _sync_status(
+    syncer: Syncer, session: Session, settings: Settings, reader: Reader
+) -> SyncStatus:
     job = syncer.job
     return SyncStatus(
         state=job.state,
         new_pages=job.new_pages,
         failed_pages=job.failed_pages,
+        removed_pages=job.removed_pages,
         reason=job.reason,
-        source=help_centre(session, settings),
+        source=help_centre(session, settings, reader),
     )
 
 
@@ -270,8 +345,9 @@ def get_sync_status(
     syncer: Annotated[Syncer, Depends(get_syncer)],
     session: Annotated[Session, Depends(get_session)],
     settings: Annotated[Settings, Depends(get_settings)],
+    reader: Annotated[Reader, Depends(get_reader)],
 ) -> SyncStatus:
-    return _sync_status(syncer, session, settings)
+    return _sync_status(syncer, session, settings, reader)
 
 
 @router.post(
@@ -287,6 +363,7 @@ def sync_source(
     crawler: Annotated[PoliteClient, Depends(get_crawler)],
     session: Annotated[Session, Depends(get_session)],
     settings: Annotated[Settings, Depends(get_settings)],
+    reader: Annotated[Reader, Depends(get_reader)],
 ) -> SyncStatus:
     """Start reading the help centre, unless that is already under way. `getSyncStatus` says
     how it goes."""
@@ -294,4 +371,4 @@ def sync_source(
         raise HTTPException(400, "No help centre is set up. Set HELP_CENTRE_SITEMAP_URL.")
     if syncer.start():
         background.add_task(syncer.run, ingestor, crawler, settings)
-    return _sync_status(syncer, session, settings)
+    return _sync_status(syncer, session, settings, reader)

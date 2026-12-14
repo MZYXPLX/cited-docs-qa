@@ -30,7 +30,7 @@ export function DocumentPanel({ document, onClose, onReturnFocus }: Props) {
 }
 
 function PanelBody({ document }: { document: LibraryDocument }) {
-  const { documentId, status, chunkCount, lastSyncedAt } = document;
+  const { documentId, status, chunkCount, lastSyncedAt, updatedAt } = document;
 
   const facts: [label: string, value: string | null][] = [
     [document.kind === "help-page" ? "Address" : "File", document.source],
@@ -38,6 +38,8 @@ function PanelBody({ document }: { document: LibraryDocument }) {
     ["Passages", chunkCount === null ? null : String(chunkCount)],
     ["Size", fileSize(document.sizeBytes)],
     ["Added", date(document.addedAt)],
+    // A sync reads the source each time, but only changed text is indexed again.
+    ["Text changed", updatedAt && dateTime(updatedAt)],
     ["Last synced", lastSyncedAt && dateTime(lastSyncedAt)],
   ];
 

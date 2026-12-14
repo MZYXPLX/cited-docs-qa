@@ -11,11 +11,17 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import URL, Engine, create_engine, make_url, text
 
+from app.access import Reader
 from app.config import Settings, get_settings
 from app.db import get_engine
 
 BACKEND = Path(__file__).resolve().parents[1]
 FIXTURES = BACKEND / "tests" / "fixtures"
+
+# The seeded service person (migration 0005): reads every document that has a group.
+SERVICE = Reader(
+    "eval", "Evaluation and command line", ("everyone", "drivers", "managers", "people", "it")
+)
 
 
 @contextmanager
@@ -77,9 +83,10 @@ def shared_engine(database_url: URL) -> Iterator[Engine]:
 
 @pytest.fixture
 def engine(shared_engine: Engine) -> Engine:
-    """The test database, emptied."""
+    """The test database, emptied of all but the seeded people and groups, as they were."""
     with shared_engine.begin() as connection:
         connection.execute(text("TRUNCATE documents, traces, answer_settings CASCADE"))
+        connection.execute(text("UPDATE people SET slack_user_id = NULL"))
     return shared_engine
 
 

@@ -40,7 +40,11 @@ jobs:
       - run: uv run ruff check
       - run: uv run ruff format --check
       - run: uv run alembic upgrade head
-      - run: uv run pytest
+      - run: uv run pytest --ignore=tests/test_exit_checks.py
+      # The M4 exit checks on their own, so a failure names them: a restricted person gets
+      # "I don't know" for a document they cannot read, and an edited source changes the answer.
+      - name: M4 exit checks
+        run: uv run pytest tests/test_exit_checks.py -v
       # Proves the eval harness on every change, with stand-ins for the paid services, so the
       # scores say nothing about quality. A page that its publisher has edited is taken as it
       # now is (this checkout is thrown away), so that the build does not fail for that.

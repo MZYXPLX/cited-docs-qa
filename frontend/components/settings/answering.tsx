@@ -24,7 +24,8 @@ type Save =
 const same = (a: AnswerSettings, b: AnswerSettings) =>
   a.model === b.model && a.confidenceThreshold === b.confidenceThreshold && a.topK === b.topK;
 
-export function Answering() {
+/** `readOnly` shows the settings without the means to change them: only an administrator may. */
+export function Answering({ readOnly }: { readOnly: boolean }) {
   const { data, setData, error, retry } = useLoad(getAnswerSettings);
 
   return (
@@ -33,7 +34,7 @@ export function Answering() {
         Answering
       </h2>
       {data ? (
-        <Form overview={data} onSaved={(settings) => setData({ ...data, settings })} />
+        <Form overview={data} readOnly={readOnly} onSaved={(settings) => setData({ ...data, settings })} />
       ) : (
         <Pending what="the answer settings" error={error} onRetry={retry} />
       )}
@@ -41,7 +42,13 @@ export function Answering() {
   );
 }
 
-function Form({ overview, onSaved }: { overview: AnswerSettingsOverview; onSaved: (saved: AnswerSettings) => void }) {
+interface FormProps {
+  overview: AnswerSettingsOverview;
+  readOnly: boolean;
+  onSaved: (saved: AnswerSettings) => void;
+}
+
+function Form({ overview, readOnly, onSaved }: FormProps) {
   const [draft, setDraft] = useState<AnswerSettings | null>(null);
   const [save, setSave] = useState<Save>({ state: "idle" });
 
@@ -56,7 +63,7 @@ function Form({ overview, onSaved }: { overview: AnswerSettingsOverview; onSaved
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (!dirty || saving) return;
+    if (!dirty || saving || readOnly) return;
     setSave({ state: "saving" });
     try {
       const saved = await saveAnswerSettings(settings);
@@ -71,7 +78,9 @@ function Form({ overview, onSaved }: { overview: AnswerSettingsOverview; onSaved
 
   return (
     <form onSubmit={submit} className="mt-3">
-      <div className="divide-y divide-line rounded-md border border-line bg-surface">
+      {/* A disabled fieldset turns every control in it off, so read-only needs no flag on each. */}
+      <fieldset disabled={readOnly} className="divide-y divide-line rounded-md border border-line bg-surface">
+        <legend className="sr-only">{readOnly ? "Answer settings, read only" : "Answer settings"}</legend>
         <Setting>
           <div>
             <p id="model-label" className="text-ui font-semibold">
@@ -161,20 +170,22 @@ function Form({ overview, onSaved }: { overview: AnswerSettingsOverview; onSaved
             </select>
           </div>
         </Setting>
-      </div>
+      </fieldset>
 
-      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <button
-          type="submit"
-          aria-disabled={!dirty || saving}
-          className="h-10 rounded-md border border-accent bg-accent px-4 text-ui font-medium text-accent-ink hover:opacity-90 aria-disabled:cursor-default aria-disabled:border-line-strong aria-disabled:bg-transparent aria-disabled:text-ink-muted aria-disabled:hover:opacity-100"
-        >
-          {saving ? "Saving" : "Save changes"}
-        </button>
-        <p role="status" className="text-ui">
-          <SaveNote save={save} dirty={dirty} />
-        </p>
-      </div>
+      {!readOnly && (
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <button
+            type="submit"
+            aria-disabled={!dirty || saving}
+            className="h-10 rounded-md border border-accent bg-accent px-4 text-ui font-medium text-accent-ink hover:opacity-90 aria-disabled:cursor-default aria-disabled:border-line-strong aria-disabled:bg-transparent aria-disabled:text-ink-muted aria-disabled:hover:opacity-100"
+          >
+            {saving ? "Saving" : "Save changes"}
+          </button>
+          <p role="status" className="text-ui">
+            <SaveNote save={save} dirty={dirty} />
+          </p>
+        </div>
+      )}
     </form>
   );
 }

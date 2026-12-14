@@ -4,6 +4,7 @@ import type { AnswerSettings, TracePeriod } from "./types";
 
 export type * from "./client";
 export { NotFoundError } from "./errors";
+export { choosePerson, chosenPersonId, personVersion, subscribeToPerson } from "./person";
 export type * from "./types";
 
 /** True when NEXT_PUBLIC_USE_MOCKS=1 (see .env.development): all data is invented. */
@@ -82,8 +83,16 @@ export async function getAccess() {
   return (await client()).getAccess();
 }
 
+export async function setDocumentGroups(documentId: string, groupIds: string[]) {
+  return (await client()).setDocumentGroups(documentId, groupIds);
+}
+
 export async function getSearchableDocuments(personId: string) {
   return (await client()).getSearchableDocuments(personId);
+}
+
+export async function listPeople() {
+  return (await client()).listPeople();
 }
 
 export async function getConnections() {

@@ -8,6 +8,8 @@ Status: in development. See [docs/MILESTONES.md](docs/MILESTONES.md) for the pla
 
 - Retrieval-augmented generation on Postgres + pgvector, with hybrid (vector + full-text) search
 - Answers where every claim is backed by a verbatim, checked citation
+- Access by group, filtered inside both search queries, so a hidden document is never retrieved
+- A library kept current: changed sources are indexed again and removed ones taken out
 - A fixed evaluation set with retrieval and accuracy scores
 - Cost and latency tracing for every question
 - A Slack bot and a web interface built in Next.js
@@ -83,7 +85,19 @@ uv run cited ingest path/to/handbook.pdf
 uv run cited ingest https://docs.gitlab.com/sitemap.xml --prefix /user/profile/ --max-pages 20
 ```
 
-The crawler stays on the sitemap's host, obeys `robots.txt`, waits a second between requests and stops at the page limit. Running ingest again skips documents that have not changed, and indexes them again if the embedding model or the chunk sizes have.
+The crawler stays on the sitemap's host, obeys `robots.txt`, waits a second between requests and stops at the page limit.
+
+Running ingest again on the same folder or sitemap keeps the library current:
+
+- a document whose text is unchanged is skipped (its content hash matches), unless the embedding model or the chunk sizes have changed;
+- a changed one is chunked and embedded again, and its "Text changed" time moves on;
+- one that is no longer in the folder or the sitemap is removed, with its passages. A citation of a removed passage then says the passage no longer exists. A sitemap that could not be read in full removes nothing, and pages past `--max-pages` are kept as they are. A file ingested on its own is never removed this way.
+
+New documents can be read by everyone (the "Everyone" group). To give them other groups, name each with `--group`; ingesting again without `--group` keeps the groups a document already has:
+
+```sh
+uv run cited ingest path/to/salary-bands.pdf --group managers --group people
+```
 
 Search combines nearest vectors with Postgres full-text search, merged by reciprocal rank fusion. Each result shows the document, the page or heading, the passage exactly as extracted, and its rank in both searches.
 
@@ -112,6 +126,8 @@ uv run cited ask "what break do I get if I work more than 6 hours a day?" --fake
 
 The stand-ins only match words and reply with sentences copied from the passages, so they show how the pipeline behaves and nothing about quality. Ingesting with the fake embedder indexes those documents again, so ingest them once more without it to go back to real search.
 
+`cited ask` and `cited search` read every document, as the eval does. To ask as one of the demo people instead, add `--as`, for example `--as sam`.
+
 How a question is answered:
 
 1. Hybrid search finds the passages. If even the closest is under the threshold, the reply is "I don't know" and Claude is not asked.
@@ -120,6 +136,29 @@ How a question is answered:
 4. A trace records the tokens, cost and time of each stage: embed, retrieve, generate and check.
 
 Model names and prices are in `backend/app/config.py`.
+
+### Access by group
+
+A person can read a document only if they share a group with it. The migrations add five groups (Everyone, Drivers, Depot managers, People team, IT) and five demo people at Corvale Freight, the invented company of the sample data:
+
+| Person | Groups |
+|---|---|
+| Sam Okafor | Everyone, Drivers |
+| Elena Marsh | Everyone, Drivers, Depot managers |
+| Ruth Kamara | Everyone, People team |
+| Tom Whitaker | Everyone |
+| Mei Foster | Every group; the administrator |
+
+New documents join Everyone unless given other groups. A document with no group can be read by no one. The filter is part of both search queries (vector and full text), so a hidden passage never takes a place in the top results, and it also guards passages, the library, traces and the passages offered with "I don't know". Only the administrator may change a document's groups or the answer settings.
+
+These people are a demo, not accounts. The web page has a **Demo user** menu in its header; each request names the chosen person in an `X-Demo-Person` header, and a request without one asks as Sam (`DEMO_PERSON`). Anyone can pick any person, so this shows how access works but protects nothing: real sign-in is not part of this project. The eval and the command line read every document as a service person (`SERVICE_PERSON`) that the switcher does not offer.
+
+To list the people, or to link a Slack user to one of them (the Slack user id is in their Slack profile, under **Copy member ID**):
+
+```sh
+uv run cited people
+uv run cited people --link elena U012ABCDEF
+```
 
 ### Slack
 
@@ -145,33 +184,35 @@ uv run cited slack
 
 It runs until you stop it with Ctrl+C. Send the app a direct message, or add it to a channel with `/invite @Cited Docs` and mention it. To try the Slack set-up before you have the AI keys, ingest with `--embedder fake` and run `uv run cited slack --fake`.
 
-Set `WEB_BASE_URL` (for example `http://localhost:3000`) to give each source an **Open passage** link to `<address>/?passage=<id>`. The web page does not yet open the passage from that address.
+Set `WEB_BASE_URL` (for example `http://localhost:3000`) to give each source an **Open passage** link to `<address>/?passage=<id>`, which opens the passage on the Ask screen.
 
-Anyone in the workspace who can message the app can ask it about every document, and each question spends money on your keys: there is no access control yet (milestone M4). Run one copy of the bot; it remembers which messages it has answered only while it runs.
+A Slack user linked to a demo person with `cited people --link` reads what that person may read; anyone else reads only the Everyone group. Each question spends money on your keys. Run one copy of the bot; it remembers which messages it has answered only while it runs.
 
 ### API
 
-**There is no sign-in yet, so do not expose the API publicly.** Keep it on your own machine until protection arrives (milestone M5): anyone who can reach it can spend money on your keys, add documents and change settings. Docker Compose publishes it on `127.0.0.1` only. In a browser, only the front end's origin may read its replies or change anything (`CORS_ORIGINS`, by default `http://localhost:3000`), which stops other web pages from using it but is not sign-in.
+**There is no sign-in, so do not expose the API publicly.** Keep it on your own machine until protection arrives (milestone M5): anyone who can reach it can name any demo person, including the administrator, and so spend money on your keys, add documents and change settings. Docker Compose publishes it on `127.0.0.1` only. In a browser, only the front end's origin may read its replies or change anything (`CORS_ORIGINS`, by default `http://localhost:3000`), which stops other web pages from using it but is not sign-in.
 
-With the API running, its routes are listed at <http://localhost:8000/docs>.
+With the API running, its routes are listed at <http://localhost:8000/docs>. Every route answers for the person named in the `X-Demo-Person` header, or for `DEMO_PERSON` without one.
 
 | Request | Does |
 |---|---|
 | `POST /ask` with `{"question": "..."}`, and optionally `"model"` | Answers with citations, or says "I don't know" with the closest passages. `status` says which. |
-| `GET /passages/{chunk_id}` | A cited passage with the text before and after it |
+| `GET /passages/{chunk_id}` | A cited passage with the text before and after it. A passage the person may not read is "not found", like one that never existed. |
 | `GET /overview/ask` | The organisation's name, the documents and some questions to try |
 | `GET /documents`, `GET /documents/{id}/chunks` | The library, and how one document begins |
-| `POST /documents` with a `file` | Adds a PDF, Markdown or HTML file and indexes it in the background. A file with the same name replaces the earlier one. |
+| `POST /documents` with a `file`, and optionally `groups` | Adds a PDF, Markdown or HTML file and indexes it in the background. A file with the same name replaces an earlier one the person may read, keeping its groups; otherwise it becomes a new document, so a hidden one is neither changed nor revealed. Only the administrator may give `groups`. |
 | `GET /source`, `POST /source/sync`, `GET /source/sync` | The help centre: what is known of it, read it again, and how that is going |
 | `GET /eval/runs`, `/eval/runs/{run}`, `/eval/runs/{run}/questions/{question}` | The reports in `evals/reports/` |
-| `GET /traces`, `/traces/summary`, `/traces/{id}` | What each question cost and how long each stage took |
-| `GET /settings`, `PUT /settings` | The answer model, the "I don't know" threshold and how many passages the model reads |
+| `GET /traces`, `/traces/summary`, `/traces/{id}` | What each question cost and how long each stage took: the person's own questions, or everyone's for the administrator |
+| `GET /settings`, `PUT /settings` | The answer model, the "I don't know" threshold and how many passages the model reads. Only the administrator may change them. |
 | `GET /connections` | Which service keys are set, never their values, and whether Slack has both its tokens |
-| `GET /access` | Placeholder groups: access is not enforced yet |
+| `GET /people` | The demo people and their groups |
+| `GET /access`, `PUT /access/documents/{id}` | Groups, people and each document's groups; the administrator changes them |
+| `GET /access/people/{id}/documents` | The documents a person's search can return: your own, or anyone's for the administrator |
 
 Saved settings are used by the web page and by `cited ask`. They win over `ANSWER_MODEL`, `ANSWER_THRESHOLD` and `SEARCH_TOP_K`, except that a threshold saved while another embedding model was in use is ignored. Eval runs use the environment, not the saved settings.
 
-To show your own organisation and questions, set `ORGANISATION` and `EXAMPLE_QUESTIONS` (a JSON list) in `backend/.env`. To let the Documents screen sync a help centre, set `HELP_CENTRE_SITEMAP_URL` and, to keep only part of it, `HELP_CENTRE_PREFIX`.
+To show your own organisation and questions, set `ORGANISATION` and `EXAMPLE_QUESTIONS` (a JSON list) in `backend/.env`. To let the Documents screen sync a help centre, set `HELP_CENTRE_SITEMAP_URL` and, to keep only part of it, `HELP_CENTRE_PREFIX`. To sync it on a schedule as well, set `HELP_CENTRE_SYNC_MINUTES` (0, the default, means only when asked): the API then syncs it in the background every so many minutes while it runs, skipping a turn when a sync is already under way.
 
 ### Evaluate
 

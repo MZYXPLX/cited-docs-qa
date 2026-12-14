@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 
 import pytest
-from conftest import FIXTURES
+from conftest import FIXTURES, SERVICE
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
@@ -58,7 +58,7 @@ def traces(engine: Engine) -> list[Trace]:
 def test_a_supported_answer_quotes_its_passages(engine: Engine, settings: Settings) -> None:
     pipeline = pipeline_with(engine, settings, FakeAnswerer())
 
-    outcome = pipeline.ask(f"  {QUESTION}  ", channel="cli")
+    outcome = pipeline.ask(f"  {QUESTION}  ", channel="cli", reader=SERVICE)
 
     reply = outcome.result
     assert reply.status == "answered"
@@ -91,7 +91,9 @@ def test_a_far_question_is_refused_without_asking_the_model(
     answerer = Recorder(RuntimeError("must not be asked"))
     pipeline = pipeline_with(engine, settings, answerer)
 
-    outcome = pipeline.ask("Which volcano erupted on Jupiter's moon?", channel="web")
+    outcome = pipeline.ask(
+        "Which volcano erupted on Jupiter's moon?", channel="web", reader=SERVICE
+    )
 
     reply = outcome.result
     assert answerer.asked == []
@@ -110,7 +112,9 @@ def test_a_far_question_is_refused_without_asking_the_model(
 def test_the_threshold_is_the_settings(engine: Engine, settings: Settings) -> None:
     strict = settings.model_copy(update={"fake_answer_threshold": 0.99})
 
-    outcome = pipeline_with(engine, strict, FakeAnswerer()).ask(QUESTION, channel="web")
+    outcome = pipeline_with(engine, strict, FakeAnswerer()).ask(
+        QUESTION, channel="web", reader=SERVICE
+    )
 
     assert outcome.result.status == "unknown"
     assert outcome.best_similarity < 0.99
@@ -120,7 +124,7 @@ def test_an_empty_library_says_so(engine: Engine, settings: Settings) -> None:
     answerer = Recorder(RuntimeError("must not be asked"))
     pipeline = AnswerPipeline(engine, FakeEmbedder(settings.embedding_dim), answerer, settings)
 
-    outcome = pipeline.ask(QUESTION, channel="web")
+    outcome = pipeline.ask(QUESTION, channel="web", reader=SERVICE)
 
     assert outcome.result.status == "unknown"
     assert outcome.result.reason == NOTHING_FOUND
@@ -130,7 +134,7 @@ def test_an_empty_library_says_so(engine: Engine, settings: Settings) -> None:
 def test_an_invented_quote_is_dropped_with_its_sentence(engine: Engine, settings: Settings) -> None:
     pipeline = pipeline_with(engine, settings, FakeAnswerer(invent="some"))
 
-    outcome = pipeline.ask(QUESTION, channel="web")
+    outcome = pipeline.ask(QUESTION, channel="web", reader=SERVICE)
 
     reply = outcome.result
     assert reply.status == "answered"
@@ -144,7 +148,7 @@ def test_an_answer_with_nothing_but_invented_quotes_becomes_i_dont_know(
 ) -> None:
     pipeline = pipeline_with(engine, settings, FakeAnswerer(invent="all"))
 
-    outcome = pipeline.ask(QUESTION, channel="web")
+    outcome = pipeline.ask(QUESTION, channel="web", reader=SERVICE)
 
     assert outcome.result.status == "unknown"
     assert outcome.result.reason == UNSUPPORTED
@@ -167,7 +171,9 @@ def test_every_way_of_not_answering_is_i_dont_know(
 ) -> None:
     draft = Draft(status, "claude-haiku-5-5", Usage(), reason=said)
 
-    outcome = pipeline_with(engine, settings, Recorder(draft)).ask(QUESTION, channel="web")
+    outcome = pipeline_with(engine, settings, Recorder(draft)).ask(
+        QUESTION, channel="web", reader=SERVICE
+    )
 
     assert outcome.result.status == "unknown"
     assert outcome.result.reason == reason
@@ -187,7 +193,7 @@ def test_cost_is_worked_out_from_the_prices_in_the_settings(
     )
 
     outcome = pipeline_with(engine, settings, Recorder(draft)).ask(
-        QUESTION, channel="web", model="claude-sonnet-5-5"
+        QUESTION, channel="web", reader=SERVICE, model="claude-sonnet-5-5"
     )
 
     expected = (1000 * 2 + 200 * 10 + 600 * 2.5 + 4000 * 0.10) / 1_000_000
@@ -202,15 +208,15 @@ def test_a_model_may_be_chosen_from_those_offered(engine: Engine, settings: Sett
     answerer = Recorder(Draft("declined", "claude-sonnet-5-5", Usage()))
     pipeline = pipeline_with(engine, settings, answerer)
 
-    pipeline.ask(QUESTION, channel="web")
-    pipeline.ask(QUESTION, channel="web", model="claude-sonnet-5-5")
+    pipeline.ask(QUESTION, channel="web", reader=SERVICE)
+    pipeline.ask(QUESTION, channel="web", reader=SERVICE, model="claude-sonnet-5-5")
 
     assert [model for _, _, model in answerer.asked] == [
         "claude-haiku-5-5",
         "claude-sonnet-5-5",
     ]
     with pytest.raises(UnknownModel):
-        pipeline.ask(QUESTION, channel="web", model="some-other-model")
+        pipeline.ask(QUESTION, channel="web", reader=SERVICE, model="some-other-model")
     assert len(traces(engine)) == 2  # a refused request is not a question
 
 
@@ -218,7 +224,7 @@ def test_a_question_that_fails_is_still_traced(engine: Engine, settings: Setting
     pipeline = pipeline_with(engine, settings, Recorder(ClaudeError("Could not reach Claude.")))
 
     with pytest.raises(ClaudeError):
-        pipeline.ask(QUESTION, channel="slack")
+        pipeline.ask(QUESTION, channel="slack", reader=SERVICE)
 
     [trace] = traces(engine)
     assert (trace.outcome, trace.channel) == ("error", "slack")

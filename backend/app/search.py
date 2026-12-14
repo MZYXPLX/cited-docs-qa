@@ -1,4 +1,8 @@
-"""Hybrid search: nearest vectors and full-text matches, merged by reciprocal rank fusion."""
+"""Hybrid search: nearest vectors and full-text matches, merged by reciprocal rank fusion.
+
+Both searches read only the documents the reader shares a group with, inside their own SQL
+(rule 3): each LIMIT counts readable passages, and no other passage is ever fetched.
+"""
 
 import uuid
 from collections.abc import Hashable, Sequence
@@ -7,11 +11,12 @@ from dataclasses import dataclass
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
+from app.access import Reader, visible_to
 from app.embeddings import Embedder, Embeddings
 from app.models import Chunk, Document
 
 # A question rarely uses every word of the passage that answers it, so match any word and let
-# the ranking favour passages that match more of them.
+# the ranking favour passages that match more of them. The EXISTS is `visible_to`, written out.
 _FULL_TEXT = text("""
     SELECT c.id
     FROM chunks AS c
@@ -19,6 +24,10 @@ _FULL_TEXT = text("""
         SELECT replace(plainto_tsquery('english', :query)::text, '&', '|')::tsquery AS terms
     ) AS q
     WHERE c.search_vector @@ q.terms
+      AND EXISTS (
+        SELECT 1 FROM document_groups AS dg
+        WHERE dg.document_id = c.document_id AND dg.group_id = ANY(CAST(:groups AS text[]))
+      )
     ORDER BY ts_rank_cd(c.search_vector, q.terms, 1) DESC, c.document_id, c.ordinal
     LIMIT :candidates
 """)
@@ -71,6 +80,7 @@ def hybrid_search(
     embedder: Embedder,
     query: str,
     *,
+    reader: Reader,
     limit: int,
     candidates: int,
     rrf_k: int,
@@ -80,6 +90,7 @@ def hybrid_search(
         session,
         embedded,
         query,
+        reader=reader,
         model=embedder.model,
         limit=limit,
         candidates=candidates,
@@ -92,26 +103,33 @@ def search_embedded(
     embedded: Embeddings,
     query: str,
     *,
+    reader: Reader,
     model: str,
     limit: int,
     candidates: int,
     rrf_k: int,
 ) -> SearchResult:
     """The database half of `hybrid_search`, apart so that the two can be timed separately."""
-    # Keep scanning the index until enough rows pass the filter.
+    # With a filter, an index scan can run out of rows that pass it before it has found
+    # `candidates`. Iterative scanning goes on reading the index until it has them.
     session.execute(text("SET LOCAL hnsw.iterative_scan = strict_order"))
     distance = Chunk.embedding.cosine_distance(embedded.vectors[0])
     nearest = session.execute(
         select(Chunk.id, distance.label("distance"))
         .join(Chunk.document)
         # Vectors from another model cannot be compared with this one's.
-        .where(Document.embedding_model == model)
+        .where(Document.embedding_model == model, visible_to(reader, Chunk.document_id))
         .order_by(distance)
         .limit(candidates)
     ).all()
     by_vector = [row.id for row in nearest]
     similarity = {row.id: 1 - row.distance for row in nearest}
-    by_text = list(session.scalars(_FULL_TEXT, {"query": query, "candidates": candidates}))
+    by_text = list(
+        session.scalars(
+            _FULL_TEXT,
+            {"query": query, "candidates": candidates, "groups": list(reader.group_ids)},
+        )
+    )
 
     fused = reciprocal_rank_fusion([by_vector, by_text], rrf_k)[:limit]
     found = session.execute(
