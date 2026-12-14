@@ -16,6 +16,8 @@ const mono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500"], variabl
 // A page sets its own title and description; Open Graph and Twitter take theirs from those. No page
 // may set `openGraph` or `twitter`, which would replace these and drop the share image.
 export const metadata: Metadata = {
+  // The share image's link must be absolute. Netlify gives the build the site's address as `URL`.
+  metadataBase: new URL(process.env.URL || "http://localhost:3000"),
   applicationName: SITE_NAME,
   title: { default: `${SITE_NAME}: answers that quote their source`, template: `%s | ${SITE_NAME}` },
   description:

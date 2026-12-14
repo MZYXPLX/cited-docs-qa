@@ -19,10 +19,10 @@ npm run build
 
 To use a local API with `npm run dev`, set `NEXT_PUBLIC_USE_MOCKS=0` in `frontend/.env.local`.
 
-## Deploying to Vercel
+## Deploying to Netlify
 
-Set the project's root directory to `frontend` and add `NEXT_PUBLIC_API_URL` with the API's public address (for example `https://your-api.onrender.com`). Leave `NEXT_PUBLIC_USE_MOCKS` unset. Both are read when the site is built, so redeploy after changing either.
+`netlify.toml` at the repository root holds the settings: this folder, the build command, the Node version and, for production builds, `NEXT_PUBLIC_API_URL` (`https://cited-docs-qa-api.onrender.com`). Leave `NEXT_PUBLIC_USE_MOCKS` unset. Values are read when the site is built, so redeploy after changing one.
 
-The API must list the site's address in its `CORS_ORIGINS`. Vercel tells Next the site's own address, which the share image's link needs; on another host, set `metadataBase` in `app/layout.tsx`.
+The API must list the site's address, `https://cited-docs-qa.netlify.app`, in its `CORS_ORIGINS`. The share image's link needs that address too: Netlify gives it to the build as `URL`, which `app/layout.tsx` reads. On another host, set `URL` when building.
 
 The build fetches the fonts, and the share image in `app/opengraph-image.tsx`, from Google Fonts, so it needs a network connection.

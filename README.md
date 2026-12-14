@@ -175,7 +175,7 @@ Set `WEB_BASE_URL` (for example `http://localhost:3000`) to give each source an 
 
 ## Deploying the demo
 
-A public copy on free plans: the web page on Vercel, the API on Render and Postgres with pgvector on Supabase. The API runs in **demo mode** there: nothing can be changed, and questions are rate limited with a daily spending cap.
+A public copy on free plans: the web page on Netlify, the API on Render and Postgres with pgvector on Supabase. The API runs in **demo mode** there: nothing can be changed, and questions are rate limited with a daily spending cap.
 
 **There is no sign-in.** Do not put the API on the public internet unless it is in demo mode.
 
@@ -197,7 +197,7 @@ The limits are `DEMO_QUESTION_MAX_CHARS`, `DEMO_VISITOR_QUESTIONS`, `DEMO_TOTAL_
 
 ### 1. Keys and accounts
 
-The code must be on `main` in your GitHub repository. Sign up for [Supabase](https://supabase.com), [Render](https://render.com) and [Vercel](https://vercel.com) (signing in with GitHub is simplest), and get an [Anthropic API key](https://console.anthropic.com) and a [Voyage AI key](https://dash.voyageai.com). Set a monthly spend limit on the Anthropic account as well: the demo's daily cap is its own count, not the bill.
+The code must be on `main` in your GitHub repository. Sign up for [Supabase](https://supabase.com), [Render](https://render.com) and [Netlify](https://www.netlify.com) (signing in with GitHub is simplest), and get an [Anthropic API key](https://console.anthropic.com) and a [Voyage AI key](https://dash.voyageai.com). Set a monthly spend limit on the Anthropic account as well: the demo's daily cap is its own count, not the bill.
 
 ### 2. Database on Supabase
 
@@ -225,7 +225,7 @@ Remove-Item Env:DATABASE_URL
 
 ### 4. API on Render
 
-1. **New**, **Blueprint**, and choose the repository. Render reads `render.yaml`.
+1. **New**, **Blueprint**, and choose the repository. Render reads `render.yaml`, which names the service `cited-docs-qa-api`.
 2. It asks for the values that are not in the file:
 
 | Variable | Value |
@@ -233,23 +233,23 @@ Remove-Item Env:DATABASE_URL
 | `DATABASE_URL` | The session pooler string from step 2 |
 | `ANTHROPIC_API_KEY` | Your Anthropic key |
 | `VOYAGE_API_KEY` | Your Voyage key |
-| `CORS_ORIGINS` | The web page's address. Not known yet: put `http://localhost:3000` and correct it in step 6 |
+| `CORS_ORIGINS` | `https://cited-docs-qa.netlify.app`, where step 5 puts the web page |
 
 3. Apply, and wait for the build. The container brings the tables up to date, then starts.
-4. Open `<the service's address>/health` (it should say `ok`) and `/about` (it should say `"demoMode": true`).
+4. Open `https://cited-docs-qa-api.onrender.com/health` (it should say `ok`) and `/about` (it should say `"demoMode": true`). If Render gave the service another address, put that one in `netlify.toml` before step 5.
 
 Later pushes to `main` deploy once CI has passed.
 
-### 5. Web page on Vercel
+### 5. Web page on Netlify
 
-1. **Add New**, **Project**, and import the repository.
-2. Set **Root Directory** to `frontend`.
-3. Add the environment variable `NEXT_PUBLIC_API_URL`: the Render address, with no `/` at the end. Leave `NEXT_PUBLIC_USE_MOCKS` unset.
-4. **Deploy**, and copy the site's address.
+1. In your Netlify team's dashboard, choose **Add new project**, then **Import a Git repository**, and pick the repository.
+2. Netlify reads `netlify.toml`, which sets the folder (`frontend`), the build command, the Node version and, for production, `NEXT_PUBLIC_API_URL`. There is nothing to add by hand; leave `NEXT_PUBLIC_USE_MOCKS` unset.
+3. Set the project name to `cited-docs-qa`, so that the address is `https://cited-docs-qa.netlify.app`, then deploy.
+4. If the name could only be changed after the first deploy, deploy once more: the share image's link takes the site's address at build time.
 
 ### 6. Let the page talk to the API
 
-In Render, open the service, **Environment**, and set `CORS_ORIGINS` to the site's address exactly, such as `https://cited-docs.vercel.app`: no path and no `/` at the end (several are separated by commas). Save; Render restarts the API. Vercel's preview addresses differ from this one and are not allowed.
+In Render, open the service, **Environment**, and check that `CORS_ORIGINS` is exactly `https://cited-docs-qa.netlify.app` (or the address Netlify gave, if that name was taken): no path and no `/` at the end (several are separated by commas). If you change it, save and deploy. Netlify's deploy previews have other addresses, so they are not connected to the API.
 
 ### Good to know
 

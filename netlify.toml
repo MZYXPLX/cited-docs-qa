@@ -1,0 +1,17 @@
+# Netlify builds the web front end (D11); the API is on Render (render.yaml). The steps are in the
+# README: "Deploying the demo". Netlify adds its own Next.js runtime (OpenNext), so no plugin here.
+
+[build]
+  # The front end's folder. The paths below are relative to it.
+  base = "frontend"
+  command = "npm run build"
+  # What `next build` writes, which the runtime reads.
+  publish = ".next"
+
+# For every build: package.json asks for Node 24 or later, and CI uses 24.
+[build.environment]
+  NODE_VERSION = "24"
+
+# Production builds only: where the pages send their requests. A public address, not a secret.
+[context.production.environment]
+  NEXT_PUBLIC_API_URL = "https://cited-docs-qa-api.onrender.com"

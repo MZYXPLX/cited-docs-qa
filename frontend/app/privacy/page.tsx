@@ -54,7 +54,7 @@ export default function PrivacyPage() {
           </li>
         </ul>
         <p>
-          The demo is hosted on Vercel (web pages), Render (answering service) and Supabase (database). Like any web
+          The demo is hosted on Netlify (web pages), Render (answering service) and Supabase (database). Like any web
           host, they see your IP address and keep their own logs. The demo also limits how many questions each visitor
           can ask.
         </p>
