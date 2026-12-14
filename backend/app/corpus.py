@@ -19,6 +19,13 @@ from app.loaders.html import main_content, page_title, parse
 MANIFEST = "sources.toml"
 DEFAULT_DIRECTORY = Path(__file__).resolve().parents[2] / "evals" / "corpus"
 
+# For the demo (`cited seed-demo`): documents that only some groups may read, by address, so that
+# access by group can be seen. A person outside them gets "I don't know" for what only these say.
+DEMO_GROUPS: dict[str, tuple[str, ...]] = {
+    "https://www.gov.uk/drivers-hours/gb-domestic-rules": ("drivers",),
+    "https://www.gov.uk/drivers-hours/eu-rules": ("drivers",),
+}
+
 
 @dataclass(frozen=True)
 class Source:

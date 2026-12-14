@@ -259,7 +259,7 @@ def _upload_source(session: Session, reader: Reader, name: str) -> str:
     "/documents",
     operation_id="uploadDocuments",
     status_code=status.HTTP_202_ACCEPTED,
-    responses={code: {"model": ApiError} for code in (400, 413, 422, 503)},
+    responses={code: {"model": ApiError} for code in (400, 403, 413, 422, 503)},
 )
 def upload_document(
     file: UploadFile,
@@ -354,7 +354,7 @@ def get_sync_status(
     "/source/sync",
     operation_id="syncSource",
     status_code=status.HTTP_202_ACCEPTED,
-    responses={code: {"model": ApiError} for code in (400, 503)},
+    responses={code: {"model": ApiError} for code in (400, 403, 503)},
 )
 def sync_source(
     background: BackgroundTasks,

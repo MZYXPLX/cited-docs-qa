@@ -4,7 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, Field, SecretStr, model_validator
+from pydantic import BaseModel, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -126,6 +126,32 @@ class Settings(BaseSettings):
     slack_app_token: SecretStr | None = None
     # Where the web page is. When set, sources in Slack link to their passage there.
     web_base_url: str | None = Field(default=None, pattern=r"^https?://")
+
+    # Demo mode, for a public copy (D11): nothing can be changed, questions are limited, and a
+    # visitor sees only the traces of their own questions.
+    demo_mode: bool = False
+    demo_question_max_chars: int = Field(default=400, gt=0, le=2000)
+    # Questions taken in each window of this many seconds: from one visitor, and from all of them
+    # together, which is what holds someone who sends a new visitor id each time.
+    demo_rate_window_seconds: int = Field(default=600, gt=0)
+    demo_visitor_questions: int = Field(default=10, gt=0)
+    demo_total_questions: int = Field(default=60, gt=0)
+    demo_daily_spend_usd: float = Field(default=1.0, ge=0)  # no more questions once spent
+    demo_trace_days: int = Field(default=30, gt=0)  # older traces are deleted
+    # Where the code is, which `GET /about` tells the page.
+    repository_url: str | None = Field(
+        default="https://github.com/MZYXPLX/cited-docs-qa", pattern=r"^https?://"
+    )
+
+    @field_validator("database_url")
+    @classmethod
+    def use_psycopg(cls, url: str) -> str:
+        """A host gives its address as postgresql://, which would pick a driver that is not
+        installed."""
+        for plain in ("postgresql://", "postgres://"):
+            if url.startswith(plain):
+                return "postgresql+psycopg://" + url.removeprefix(plain)
+        return url
 
     @model_validator(mode="after")
     def check_chunk_sizes(self) -> "Settings":

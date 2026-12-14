@@ -1,4 +1,4 @@
-"""The tables. Migrations 0002 to 0005 create them; keep them in step."""
+"""The tables. Migrations 0002 to 0006 create them; keep them in step."""
 
 import uuid
 from datetime import datetime
@@ -122,6 +122,7 @@ class Trace(Base):
     channel: Mapped[str]  # web, slack, cli or eval
     # Who asked; null for a Slack user who is not one of the people.
     person_id: Mapped[str | None] = mapped_column(ForeignKey("people.id", ondelete="SET NULL"))
+    visitor_id: Mapped[uuid.UUID | None]  # which browser asked; recorded in demo mode alone
     outcome: Mapped[str]  # answered, unknown or error
     model: Mapped[str | None]
     embedding_model: Mapped[str]

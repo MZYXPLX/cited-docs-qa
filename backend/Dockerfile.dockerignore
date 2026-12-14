@@ -1,0 +1,14 @@
+# What a build of Dockerfile, from the repository root, is sent: nothing else, so no .env file
+# and no local environment can get into the image.
+*
+!backend/pyproject.toml
+!backend/uv.lock
+!backend/alembic.ini
+!backend/migrations
+!backend/app
+!evals/questions.yaml
+!evals/corpus/sources.toml
+!evals/reports
+**/__pycache__
+# Stand-in runs, which are not kept in the repository either.
+evals/reports/fake-*

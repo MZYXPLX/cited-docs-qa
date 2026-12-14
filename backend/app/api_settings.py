@@ -27,6 +27,7 @@ from app.api_library import shown_source
 from app.config import ANSWER_MODEL_LABELS, Settings, get_settings
 from app.db import get_session
 from app.schemas import (
+    About,
     AccessDocument,
     AccessGroup,
     AccessOverview,
@@ -100,6 +101,16 @@ def save_answer_settings(
         answer_settings.embedding_model_in_use(settings),
     )
     return _in_force(session, settings)
+
+
+@router.get("/about", operation_id="getAbout")
+def get_about(settings: Annotated[Settings, Depends(get_settings)]) -> About:
+    """Whether this is a public demo, in which nothing can be changed, and where the code is."""
+    return About(
+        demo_mode=settings.demo_mode,
+        writes_enabled=not settings.demo_mode,
+        repository_url=settings.repository_url,
+    )
 
 
 @router.get("/connections", operation_id="getConnections")

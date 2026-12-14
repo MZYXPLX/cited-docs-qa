@@ -51,6 +51,37 @@ jobs:
       - run: uv run cited fetch --accept-changes
       - run: uv run cited eval --subset smoke --fake
 
+  # The image as the host would run it: it brings the tables up to date, listens on PORT, is not
+  # root, and in demo mode refuses changes.
+  image:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: cited
+          POSTGRES_PASSWORD: cited # throwaway database that only this job can reach
+          POSTGRES_DB: cited
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U cited -d cited"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -f backend/Dockerfile -t cited-api .
+      - name: It does not run as root
+        run: test "$(docker run --rm cited-api id -u)" != "0"
+      - name: It serves on PORT, and refuses changes in demo mode
+        run: |
+          docker run -d --name api --network host -e PORT=10000 -e DEMO_MODE=true \
+            -e DATABASE_URL=postgresql://cited:cited@localhost:5432/cited cited-api
+          curl --fail --silent --show-error --retry 30 --retry-delay 2 --retry-all-errors \
+            http://localhost:10000/health || { docker logs api; exit 1; }
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X PUT http://localhost:10000/settings)" = "403"
+
   frontend:
     runs-on: ubuntu-latest
     defaults:

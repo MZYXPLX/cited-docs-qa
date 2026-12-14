@@ -4,12 +4,16 @@ import type { ApiClient, UploadUpdate } from "./client";
 import { NotFoundError } from "./errors";
 import { personHeader } from "./person";
 import type { SyncStatus, TracePeriod } from "./types";
+import { visitorHeader } from "./visitor";
 
 const BASE = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/+$/, "");
 const UNREACHABLE = `No reply from the answering service at ${BASE}. Check that it is running.`;
 const SYNC_POLL_MS = 1000;
 /** As many as the API will list at once. */
 const MOST_TRACES = 1000;
+
+/** Sent with every request: whom the page asks as, and which browser is asking. */
+const identity = () => ({ ...personHeader(), ...visitorHeader() });
 
 /** What the API said went wrong, or failing that its status. */
 function problem(status: number, body: string) {
@@ -22,13 +26,12 @@ function problem(status: number, body: string) {
   return `The answering service could not do that (status ${status}).`;
 }
 
-/** `gone` lists the statuses that mean the thing asked for is not there. Every request names the
- * demo person the page asks as. */
+/** `gone` lists the statuses that mean the thing asked for is not there. */
 async function request<T>(path: string, init: RequestInit = {}, gone = [404]): Promise<T> {
   let response: Response;
   let body: string;
   try {
-    const headers = { ...personHeader(), ...(init.headers as Record<string, string> | undefined) };
+    const headers = { ...identity(), ...(init.headers as Record<string, string> | undefined) };
     response = await fetch(BASE + path, { cache: "no-store", ...init, headers });
     body = await response.text();
   } catch {
@@ -75,7 +78,7 @@ function upload(file: File, index: number, onUpdate: (update: UploadUpdate) => v
     const form = new FormData();
     form.append("file", file);
     call.open("POST", `${BASE}/documents`);
-    for (const [name, value] of Object.entries(personHeader())) call.setRequestHeader(name, value);
+    for (const [name, value] of Object.entries(identity())) call.setRequestHeader(name, value);
     call.send(form);
   });
 }

@@ -19,14 +19,18 @@ Keep this page short and true. Only the PM edits it; workers log their work in `
 | M2: answer pipeline, citation check, "I don't know", traces, API, 56-question eval | `m2-answers` | 14 Dec 2026 | merged (PR #7); real eval waits on both keys |
 | M3a: connect the screens to the API | `m3-connect` | 14 Dec 2026 | merged (PR #8) |
 | M3b: Slack bot, passage links on the web page | `m3-slack` | 14 Dec 2026 | in review (PR #9): PM checks passed (ruff, 210 tests, front-end checks) |
-| M4: freshness and access by group | `m4-access` | 14 Dec 2026 | in review (PR #10): PM checks passed (ruff, 239 tests, front-end checks, browser) |
-| M5a: demo mode and deploy config (back end) | `m5-showcase` | 14 Dec 2026 | prompted (built on `m4-access`) |
-| M5b: privacy, terms, metadata, demo-mode screens (front end) | `m5-showcase` | 14 Dec 2026 | prompted (part 1 now, demo-mode screens after M5a) |
+| M4: freshness and access by group | `m4-access` | 14 Dec 2026 | merged (PR #10) |
+| M5a: demo mode and deploy config (back end) | `m5-showcase` | 14 Dec 2026 | in review: PM checks passed (ruff, 264 tests) |
+| M5b part 1: privacy, terms, footer, metadata, visitor id | `m5-showcase` | 14 Dec 2026 | in review: PM checks passed (front-end checks) |
+| M5b part 2: demo-mode states on the screens | `m5-demo-screens` | 14 Dec 2026 | prompted |
+| M5c: README showcase pass | `m5-demo-screens` | 14 Dec 2026 | prompted |
 
 States: prompted, in review, accepted, rejected.
 
 ## Done
 
+- M4 Freshness + permissions: access by group inside both retrieval queries, guarded passages, documents, traces, Slack and evals; demo user switcher; re-sync removes deleted sources. PR #10, merged 14 Dec 2026. Exit checks run in CI (restricted person gets "I don't know"; an edited document changes the answer after a sync).
+- M1 to M3 built and merged (PRs #6 to #9): ingest and hybrid search, cited answers with verbatim checks, traces, 56-question eval, screens on the real API, Slack bot. Their exit checks wait on the owner's keys and Slack workspace.
 - S1 Screens with invented data: all six screens (Ask, "I don't know", Documents, Evaluation, Traces, Settings) plus not-found and error pages, through one data layer with mocks. Steps 1 to 4 in PRs #2 to #5, merged 14 Dec 2026. PM checked every screen in the browser, light and dark, 1280 and 390 px (exit check, D15).
 - M0 Setup: FastAPI `/health` on Postgres + pgvector, Alembic, docker compose, Next.js shell, CI for both halves. PR #1, merged 14 Dec 2026. PM ran the exit check locally.
 - Brief, decisions, milestones and session log created. 14 Dec 2026.

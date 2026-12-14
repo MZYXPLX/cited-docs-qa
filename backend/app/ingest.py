@@ -7,7 +7,7 @@ joins "Everyone" unless it is given groups (D16).
 import logging
 import threading
 import uuid
-from collections.abc import Callable, Collection, Iterator, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -302,10 +302,16 @@ def ingest_sitemap(
 
 
 def ingest_path(
-    ingestor: Ingestor, target: Path, *, groups: Sequence[str] | None = None
+    ingestor: Ingestor,
+    target: Path,
+    *,
+    groups: Sequence[str] | None = None,
+    groups_by_address: Mapping[str, Sequence[str]] | None = None,
 ) -> Iterator[Outcome]:
     """Index a file, a folder, or a corpus folder with a manifest. A folder read again also
-    removes the documents it held before but holds no longer."""
+    removes the documents it held before but holds no longer. `groups_by_address` gives some of
+    a manifest's documents groups of their own."""
+    own_groups = groups_by_address or {}
     origin = target.resolve().as_posix()
     if target.is_dir() and (target / corpus.MANIFEST).exists():
         listed = []
@@ -314,7 +320,7 @@ def ingest_path(
             yield _file(
                 ingestor,
                 target / entry.file,
-                (groups, origin),
+                (own_groups.get(entry.url, groups), origin),
                 source=entry.url,
                 title=entry.title,
                 kind=entry.kind,
