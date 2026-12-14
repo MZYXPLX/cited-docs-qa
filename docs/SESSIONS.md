@@ -2,6 +2,21 @@
 
 One entry per working session, newest first. Workers add theirs on their branch at the end of each session.
 
+## 14 Dec 2026: S1 step 3, worker
+
+- **Did:** the Evaluation screen at `/evaluation` (run history that doubles as the run picker, six score cards with the change since the previous run, per-question table or list with a failures filter, type filter and search, and a detail panel with expected and actual answer, retrieved passages and the judge's reason) and the Traces screen at `/traces` (period picker, p50, p95, average and total cost, question count, SVG latency chart with a table view, question list with channel and outcome filters, and a detail panel with a stage waterfall and retrieved chunk ids). New data layer calls `listEvalRuns`, `getEvalRun`, `getEvalQuestion`, `getTraceSummary`, `listTraces`, `getTrace` (mocks in `lib/api/mocks/evals.ts`, `traces.ts` and `models.ts`, stubs in `http.ts`). No new dependencies. `lint`, `typecheck` and `build` pass.
+- **Checked in the browser:** 1280 px and 390 px, light and dark: both screens, both detail panels (Escape closes them and focus returns) and the filters; no sideways scroll at 390 px; no console errors while the server ran. Run picker, search, empty result, trace periods, "Show 25 more" and the chart's hover, arrow keys and table view work. Ask and the Documents search still work. Chart colours pass the contrast and ordering check in both themes. Screenshots: `s1-step3-*.jpg` in the shared notes folder.
+- **Left:** PM review.
+- **Stopped at:** branch `s1-evaluation`, not committed. Next step: PM review.
+- **For the PM, choices to review:**
+  - All sample costs now come from token counts and one price table (`mocks/models.ts`: `claude-haiku-5-5` $0.10 in and $0.50 out, `claude-sonnet-5-5` $2 and $10, `voyage-4` $0.06, per million tokens). Ask's sample costs fell about tenfold and show five decimals. Check these prices before they appear anywhere as fact.
+  - The judge is assumed to cost $0.005 per answered question in a run's cost.
+  - Added beyond the brief: the run history has a "what changed" note for each run, and both the chart and the history can be read as tables.
+  - Answer accuracy counts answerable questions only; citation match counts answers that were given. "Refused correctly" shows "n/a" for an answerable question that was answered.
+  - Sample "today" is fixed at 14 Dec 2026 and the default period is 7 days. 27 Nov is a slow day, so the 30-day chart has something to show.
+  - When the panel is open or the space is narrow, the tables drop columns before they turn into lists.
+  - New shared pieces: `components/shell/stats.tsx`, `segmented.tsx`, tokens `--chart-second` and `--container-board`. `plain` moved to `components/documents/format.ts`.
+
 ## 14 Dec 2026: S1 step 2, worker
 
 - **Did:** the Documents screen at `/documents`: library (table, or a list when narrow) with search, kind filter and sort, empty and no-match states, drag-and-drop and button upload with per-file progress, retry and dismiss, help-centre source with "Sync now", and a detail panel with metadata and first passages. New data layer calls `listDocuments`, `getFirstChunks`, `uploadDocuments`, `getSource`, `syncSource` (mocks in `lib/api/mocks/library.ts`, stubs in `http.ts`). `devIndicators: false`. `lint`, `typecheck` and `build` pass.

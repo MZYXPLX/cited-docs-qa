@@ -97,14 +97,13 @@ export interface Sentence {
   markers: number[];
 }
 
+/** The steps every question goes through, in order. */
+export type Stage = "embed" | "retrieve" | "generate" | "check";
+
+/** What one question cost and how long each stage took. */
 export interface TraceSummary {
   costUsd: number;
-  latencyMs: {
-    embed: number;
-    retrieve: number;
-    generate: number;
-    check: number;
-  };
+  latencyMs: Record<Stage, number>;
 }
 
 export interface Answer {
@@ -141,6 +140,139 @@ export interface SourcePassage {
   after: string;
 }
 
+/** A chunk the search brought back for a question. */
+export interface RetrievedChunk {
+  /** 1 is the closest match. */
+  rank: number;
+  chunkId: string;
+  documentTitle: string;
+  page: number | null;
+  heading: string | null;
+  /** The answer quotes this chunk. */
+  cited: boolean;
+}
+
+export type QuestionType = "answerable" | "unanswerable";
+
+/** The judge's view of an answer. */
+export type Verdict = "correct" | "partial" | "wrong";
+
+/** A share of something, kept as counts so a screen can say "13 of 14". */
+export interface Share {
+  hits: number;
+  of: number;
+}
+
+export interface EvalScores {
+  /** Answerable questions whose passage ranked in the top 5. */
+  recallAt5: Share;
+  /** Mean reciprocal rank over the answerable questions, 0 to 1. */
+  mrr: number;
+  /** Answerable questions the judge marked correct. */
+  answerAccuracy: Share;
+  /** Answers whose every quote was found word for word. */
+  citationMatch: Share;
+  /** "I don't know" replies given to unanswerable questions. */
+  refusalPrecision: Share;
+  /** Unanswerable questions that got "I don't know". */
+  refusalRecall: Share;
+}
+
+/** One pass over the fixed question set. */
+export interface EvalRun {
+  runId: string;
+  /** ISO 8601. */
+  startedAt: string;
+  /** Short git commit id. */
+  commit: string;
+  model: string;
+  /** What was different from the run before. */
+  change: string;
+  questionCount: number;
+  /** Answering and judging together. */
+  costUsd: number;
+  scores: EvalScores;
+}
+
+export interface EvalResult {
+  questionId: string;
+  question: string;
+  type: QuestionType;
+  /** Title of the document that answers it, or null when none does. */
+  expectedDocument: string | null;
+  /** Where the expected passage ranked, or null when it was not retrieved or there is none. */
+  rank: number | null;
+  /** True when the reply was "I don't know". */
+  refused: boolean;
+  /** Null when there is no answer to judge. */
+  verdict: Verdict | null;
+  /** Whether every quote was found word for word, or null when there was no answer. */
+  quotesVerified: boolean | null;
+  trace: TraceSummary;
+}
+
+export interface EvalRunDetail extends EvalRun {
+  results: EvalResult[];
+}
+
+export interface EvalQuestionDetail extends EvalResult {
+  expectedAnswer: string;
+  /** Null when the reply was "I don't know". */
+  actualAnswer: string | null;
+  quotes: { chunkId: string; documentTitle: string; quote: string; verified: boolean }[];
+  retrieved: (RetrievedChunk & { text: string; expected: boolean })[];
+  judgeReason: string;
+}
+
+export type Channel = "web" | "slack";
+
+export type TracePeriod = "today" | "7d" | "30d";
+
+/** One question as the Traces list shows it. */
+export interface TraceRecord extends TraceSummary {
+  traceId: string;
+  /** ISO 8601. */
+  askedAt: string;
+  question: string;
+  channel: Channel;
+  outcome: AskResult["status"];
+}
+
+/** Latency for one hour or one day. */
+export interface LatencyBucket {
+  /** ISO 8601 start of the hour or day. */
+  start: string;
+  questions: number;
+  /** Null when nothing was asked. */
+  p50Ms: number | null;
+  p95Ms: number | null;
+}
+
+/** Totals for one period. */
+export interface TraceStats {
+  questions: number;
+  p50Ms: number | null;
+  p95Ms: number | null;
+  averageCostUsd: number | null;
+  totalCostUsd: number;
+  bucket: "hour" | "day";
+  latency: LatencyBucket[];
+}
+
+export interface StageDetail {
+  stage: Stage;
+  /** Null for the stages that call no model. */
+  model: string | null;
+  tokensIn: number | null;
+  tokensOut: number | null;
+  costUsd: number;
+}
+
+export interface TraceDetail extends TraceRecord {
+  stages: StageDetail[];
+  retrieved: RetrievedChunk[];
+}
+
 export interface ApiClient {
   getAskOverview(): Promise<AskOverview>;
   ask(question: string): Promise<AskResult>;
@@ -151,4 +283,12 @@ export interface ApiClient {
   uploadDocuments(files: File[], onUpdate: (update: UploadUpdate) => void): Promise<void>;
   getSource(): Promise<HelpCentreSource>;
   syncSource(): Promise<SyncResult>;
+  /** Newest first. */
+  listEvalRuns(): Promise<EvalRun[]>;
+  getEvalRun(runId: string): Promise<EvalRunDetail>;
+  getEvalQuestion(runId: string, questionId: string): Promise<EvalQuestionDetail>;
+  getTraceSummary(period: TracePeriod): Promise<TraceStats>;
+  /** Newest first. */
+  listTraces(period: TracePeriod): Promise<TraceRecord[]>;
+  getTrace(traceId: string): Promise<TraceDetail>;
 }

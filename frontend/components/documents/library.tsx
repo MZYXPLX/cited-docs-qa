@@ -5,7 +5,7 @@ import { useState } from "react";
 import { count } from "@/components/ask/format";
 import type { DocumentKind, LibraryDocument } from "@/lib/api";
 import { StatusLabel } from "./document-status";
-import { date, extent } from "./format";
+import { date, extent, plain } from "./format";
 import { KINDS } from "./kind";
 
 type SortKey = "title" | "synced";
@@ -34,9 +34,6 @@ function compare({ key, direction }: Sort) {
     sign * (key === "title" ? a.title.localeCompare(b.title) : syncedTime(a) - syncedTime(b)) ||
     a.title.localeCompare(b.title);
 }
-
-/** Lets a plain apostrophe find a curly one. */
-const plain = (text: string) => text.toLowerCase().replaceAll("’", "'");
 
 /** What an empty cell says: still coming, or never going to. */
 const missing = ({ status }: LibraryDocument) => (status.state === "processing" ? "pending" : "none");
