@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
-from app.embeddings import Embedder
+from app.embeddings import Embedder, Embeddings
 from app.models import Chunk, Document
 
 # A question rarely uses every word of the passage that answers it, so match any word and let
@@ -76,7 +76,28 @@ def hybrid_search(
     rrf_k: int,
 ) -> SearchResult:
     embedded = embedder.embed_query(query)
+    return search_embedded(
+        session,
+        embedded,
+        query,
+        model=embedder.model,
+        limit=limit,
+        candidates=candidates,
+        rrf_k=rrf_k,
+    )
 
+
+def search_embedded(
+    session: Session,
+    embedded: Embeddings,
+    query: str,
+    *,
+    model: str,
+    limit: int,
+    candidates: int,
+    rrf_k: int,
+) -> SearchResult:
+    """The database half of `hybrid_search`, apart so that the two can be timed separately."""
     # Keep scanning the index until enough rows pass the filter.
     session.execute(text("SET LOCAL hnsw.iterative_scan = strict_order"))
     distance = Chunk.embedding.cosine_distance(embedded.vectors[0])
@@ -84,7 +105,7 @@ def hybrid_search(
         select(Chunk.id, distance.label("distance"))
         .join(Chunk.document)
         # Vectors from another model cannot be compared with this one's.
-        .where(Document.embedding_model == embedder.model)
+        .where(Document.embedding_model == model)
         .order_by(distance)
         .limit(candidates)
     ).all()

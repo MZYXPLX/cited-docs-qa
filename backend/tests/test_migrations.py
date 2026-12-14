@@ -9,7 +9,7 @@ def test_migrations_apply_from_empty_and_reverse(make_database: Callable[[str], 
     engine = create_engine(url)
 
     migrate(url, "head")
-    assert {"documents", "chunks"} <= set(inspect(engine).get_table_names())
+    assert {"documents", "chunks", "traces"} <= set(inspect(engine).get_table_names())
     with engine.connect() as connection:
         indexes = dict(
             connection.execute(

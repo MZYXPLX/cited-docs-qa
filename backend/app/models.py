@@ -1,11 +1,13 @@
-"""The `documents` and `chunks` tables. Migration 0002 creates them; keep the two in step."""
+"""The `documents`, `chunks` and `traces` tables. Migrations 0002 and 0003 create them; keep
+them in step."""
 
 import uuid
 from datetime import datetime
+from typing import Any
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import BigInteger, Computed, ForeignKey, Text, func, text
-from sqlalchemy.dialects.postgresql import TSVECTOR
+from sqlalchemy import BigInteger, Computed, DateTime, ForeignKey, Text, func, text
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -60,3 +62,33 @@ class Chunk(Base):
     search_vector: Mapped[str] = mapped_column(TSVECTOR, Computed(""), deferred=True)
 
     document: Mapped[Document] = relationship(back_populates="chunks")
+
+
+class Trace(Base):
+    """One question: what it cost and how long each stage took (rule 4)."""
+
+    __tablename__ = "traces"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    question: Mapped[str]
+    channel: Mapped[str]  # web, slack, cli or eval
+    outcome: Mapped[str]  # answered, unknown or error
+    model: Mapped[str | None]
+    embedding_model: Mapped[str]
+    embed_tokens: Mapped[int] = mapped_column(default=0)
+    input_tokens: Mapped[int] = mapped_column(default=0)
+    output_tokens: Mapped[int] = mapped_column(default=0)
+    cache_write_tokens: Mapped[int] = mapped_column(default=0)
+    cache_read_tokens: Mapped[int] = mapped_column(default=0)
+    embed_cost_usd: Mapped[float] = mapped_column(default=0)
+    retrieve_cost_usd: Mapped[float] = mapped_column(default=0)
+    generate_cost_usd: Mapped[float] = mapped_column(default=0)
+    check_cost_usd: Mapped[float] = mapped_column(default=0)
+    embed_ms: Mapped[float] = mapped_column(default=0)
+    retrieve_ms: Mapped[float] = mapped_column(default=0)
+    generate_ms: Mapped[float] = mapped_column(default=0)
+    check_ms: Mapped[float] = mapped_column(default=0)
+    retrieved_chunks: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)

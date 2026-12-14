@@ -6,8 +6,8 @@ Keep this page short and true. Only the PM edits it; workers log their work in `
 
 ## Where we are
 
-- **Phase:** back end. M0 and S1 done.
-- **Current milestone:** M1 Ingest + retrieval. Next: M2 Answers with citations + eval set.
+- **Phase:** back end. M0 and S1 done; M1 and M2 built, their exit checks wait on the API keys.
+- **Current milestone:** M3 Connect screens + Slack + tracing.
 - **Scope:** cited document Q&A (web + Slack) with evals and tracing; details in `CLAUDE.md`.
 - **Working mode (D15):** the PM runs the project to completion, approves screens and settles defaults; the owner is asked only for actions only they can take.
 
@@ -15,8 +15,9 @@ Keep this page short and true. Only the PM edits it; workers log their work in `
 
 | Task | Branch | Prompt issued | State |
 |---|---|---|---|
-| M1: schema, loaders, chunking, embeddings, hybrid search, CLI, corpus sources | `m1-ingest` | 14 Dec 2026 | in review: PM checks passed (ruff, 59 tests); exit check waits on the Voyage key |
-| M2: answer endpoint, citation check, "I don't know", eval set | `m2-answers` | 14 Dec 2026 | prompted (built on `m1-ingest`) |
+| M1: schema, loaders, chunking, embeddings, hybrid search, CLI, corpus sources | `m1-ingest` | 14 Dec 2026 | merged (PR #6); exit check waits on the Voyage key |
+| M2: answer pipeline, citation check, "I don't know", traces, API, 56-question eval | `m2-answers` | 14 Dec 2026 | in review: PM checks passed (ruff, 149 tests); real eval waits on both keys |
+| M3a: connect the screens to the API | `m3-connect` | 14 Dec 2026 | prompted (built on `m2-answers`) |
 
 States: prompted, in review, accepted, rejected.
 

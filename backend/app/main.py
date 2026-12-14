@@ -11,6 +11,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.api import router
 from app.config import get_settings
 from app.db import get_session
 
@@ -24,6 +25,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="cited-docs-qa", lifespan=lifespan)
+app.include_router(router)
 
 
 class Health(BaseModel):

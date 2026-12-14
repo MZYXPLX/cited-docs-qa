@@ -2,6 +2,28 @@
 
 One entry per working session, newest first. Workers add theirs on their branch at the end of each session.
 
+## 14 Dec 2026: M2 cited answers, "I don't know", tracing and evals, worker
+
+- **Did:** the answer pipeline (`app/answer.py`, `answerer.py`, `claude.py`, `citations.py`, `pricing.py`); migration `0003` (`traces`); `POST /ask`, `GET /passages/{chunk_id}`, `GET /traces` and `/traces/{id}` with models named after the front-end types; `cited ask` and `cited eval`; a fake answerer and judge; 56 questions in `evals/questions.yaml` (43 answerable, 13 not, 16 in the smoke set); `make eval`; a CI step for the smoke set with stand-ins; README. New dependencies: `anthropic`, `pyyaml`. M1 code changed: `search.py` (embed and retrieve split, so each is timed), `ingest.py` (takes over the CLI's folder reading as `ingest_path`), `cli.py`, `config.py`, `models.py`, `migrations/env.py`, two test files.
+- **Checked:** `ruff check`, `ruff format --check` and `pytest` (149 tests) pass. `cited ask` without keys says which key is missing; with stand-ins it answers and refuses (on a throwaway database). `cited eval` with stand-ins runs, smoke and full, and all 43 expected snippets are whole in one passage.
+- **Not checked:** there is no `backend/.env`, so nothing has called Claude or Voyage. The Claude requests are tested only against a mocked transport, and the full eval has not been run: accuracy, retrieval quality, citation match, refusals, cost, latency and whether prompt caching takes effect are all unknown. CI has not run. `make` is not installed on this machine, so `make eval` is untried.
+- **Stopped at:** branch `m2-answers`, not committed. Database stopped. Next step: PM review, then keys and a full run.
+- **For the PM, choices to review:**
+  - The threshold is 0.35 and uncalibrated (the fake embedder has its own, 0.15). Pick it from the sweep table of the first real run; the README says how.
+  - Claude sees passages as `c1`, `c2`, not their real ids, which are mapped back on the server.
+  - A quote must be at least two words, may differ only in white space, and may not cut a word or number. Curly quotes and dashes must match exactly, so watch citation match in real runs.
+  - Offsets in the API are UTF-16 units, because the front end slices JavaScript strings.
+  - A refusal or cut-off reply from Claude becomes "I don't know". A failed question is traced with outcome `error`.
+  - Sonnet 5.5 calls, the judge included, ask for Anthropic's server-side fallback on a refusal. Haiku 5.5 has none.
+  - `GET /traces` leaves out eval questions unless asked. Traces keep a snapshot of the retrieved passages, not only their ids.
+  - The eval fills its own databases (`cited_eval`, `cited_eval_fake`), so library changes cannot move the scores. It stops at 2 dollars.
+  - "Citation match" counts answers where every offered quote was found; a second score counts answers that quote the expected passage.
+  - The CI step downloads the 22 sample documents from GOV.UK, HSE and GitLab on every run, so a publisher being down fails the build.
+  - With the stand-ins the eval never refuses, so CI does not exercise refusal in the eval (the unit tests do).
+  - Prices: Claude as of 3 Nov 2026, `voyage-4` checked 14 Dec 2026.
+  - For M3: no CORS yet; the channel and outcome types are wider than the front end's (`cli`, `eval`, `error`); there is no sign-in, so `/ask` must not be public.
+- **Needs the owner:** `VOYAGE_API_KEY` and `ANTHROPIC_API_KEY` in `backend/.env`, then `uv run cited eval`.
+
 ## 14 Dec 2026: M1 ingest and search, worker
 
 - **Did:** migration `0002` (`documents`, `chunks`, HNSW and GIN indexes); loaders for PDF (pypdf), Markdown and HTML; a sitemap crawler (one host, robots.txt, 1 s between requests, page cap); chunking on pages and headings then by size; `Embedder` with Voyage (REST over httpx) and a fake; hybrid search merged with RRF; the `cited` command (`ingest`, `search`, `stats`, `fetch`); sample corpus of 22 documents in `evals/corpus/` with `SOURCES.md` and `sources.toml`; README "Ingest and search".
