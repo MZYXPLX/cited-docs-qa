@@ -6,35 +6,36 @@ Keep this page short and true. Only the PM edits it; workers log their work in `
 
 ## Where we are
 
-- **Phase:** screens first. M0 done; S1 started.
-- **Current milestone:** S1 Screens with invented data, step 1 of 4. Next: M1 Ingest + retrieval.
+- **Phase:** screens first. M0 done; S1 step 1 merged.
+- **Current milestone:** S1 Screens with invented data, step 2 of 4. Next: M1 Ingest + retrieval.
 - **Scope:** cited document Q&A (web + Slack) with evals and tracing; details in `CLAUDE.md`.
+- **Working mode (D15):** the PM runs the project to completion, approves screens and settles defaults; the owner is asked only for actions only they can take.
 
 ## Current task
 
 | Task | Branch | Prompt issued | State |
 |---|---|---|---|
-| S1 step 1: design tokens, app shell, data layer, Ask and "I don't know" | `s1-screens` | 14 Dec 2026 | in review: PM checks passed, waiting on the owner's approval of the look |
+| S1 step 2: Documents screen (library, upload with per-file progress, last synced) | `s1-documents` | 14 Dec 2026 | prompted |
 
 States: prompted, in review, accepted, rejected.
 
-S1 steps: 1) tokens, shell, data layer, Ask, "I don't know"; 2) Documents; 3) Evaluation and Traces; 4) Settings and access, phone width and dark theme pass. The owner approves each step in the browser.
+S1 steps: 1) tokens, shell, data layer, Ask, "I don't know"; 2) Documents; 3) Evaluation and Traces; 4) Settings and access, phone width and dark theme pass. The PM checks each step in the browser (D15).
 
 ## Done
 
+- S1 step 1: design tokens, app shell, data layer with mocks, Ask screen with source panel, "I don't know" state. PR #2, merged 14 Dec 2026. PM checked it in the browser: light and dark, 1280 and 390 px, no console errors.
 - M0 Setup: FastAPI `/health` on Postgres + pgvector, Alembic, docker compose, Next.js shell, CI for both halves. PR #1, merged 14 Dec 2026. PM ran the exit check locally.
 - Brief, decisions, milestones and session log created. 14 Dec 2026.
 
 ## Next
 
-1. S1 step 1: the owner approves the look (pull request open). On approval, merge and start step 2 (Documents). Step 2 also hides the Next.js dev badge (`devIndicators: false`), which covers a corner of the phone sheet.
-2. S1 steps 2 to 4.
-3. M1 needs the Voyage key; M2 needs the Anthropic key. The owner adds both last; workers build against fakes until then.
+1. S1 steps 2 to 4, one worker each.
+2. M1 needs the Voyage key; M2 needs the Anthropic key. The owner adds both; workers build against fakes until then.
 
 ## Known issues
 
-- **Typecheck on a clean checkout.** `tsc --noEmit` could not see Next.js generated route types; fixed on `s1-screens` by `next typegen && tsc --noEmit` (closes on merge).
 - **Production build has no data before M3.** `next build` does not read `.env.development`, so a deployed front end says the service is not connected until the API exists. Matters only if the front end is deployed before M3.
+- **Next.js dev badge** covers a corner of the phone source sheet in `npm run dev`. Step 2 sets `devIndicators: false`.
 
 ## Risks
 
@@ -43,5 +44,5 @@ S1 steps: 1) tokens, shell, data layer, Ask, "I don't know"; 2) Documents; 3) Ev
 
 ## Blocked on the owner
 
-- Anthropic API key and Voyage AI key, put in `backend/.env` by the owner (never in chat). Needed from M1 on; the owner adds them last.
+- Voyage AI key (needed for M1) and Anthropic API key (needed for M2), put in `backend/.env` by the owner (never in chat).
 - Slack test workspace (needed by M3).

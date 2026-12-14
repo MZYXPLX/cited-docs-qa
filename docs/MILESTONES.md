@@ -5,7 +5,7 @@ A milestone is done only when its exit check passes. When it does, tick it and a
 - [x] **M0 Setup** (done 14 Dec 2026): monorepo layout (`backend/`, `frontend/`), uv project with FastAPI `/health`, Next.js app scaffold, docker compose with pgvector, ruff + pytest + ESLint + typecheck, GitHub Actions CI (backend with a pgvector service, frontend build), `.env.example`.
   *Exit: CI green on a PR; `docker compose up` plus `/health` return ok locally and the Next.js app runs.*
 - [ ] **S1 Screens with invented data**: design tokens (type, colour, spacing, light/dark), then Ask, "I don't know", Documents, Evaluation, Traces and Settings screens, all reading through `frontend/lib/api` with mock data behind a dev flag. Built and reviewed one screen at a time.
-  *Exit: the owner approves the look and flow of every screen in the browser, light and dark, desktop and phone width.*
+  *Exit: every screen checked in the browser by the PM (the owner delegated approval, D15), light and dark, desktop and phone width.*
 - [ ] **M1 Ingest + retrieval**: loaders (PDF with page numbers, Markdown/HTML, sitemap crawl), chunking with heading/page metadata, Voyage embeddings, `documents`/`chunks` schema with migrations, hybrid search.
   *Exit: ingest the sample corpus; a CLI query returns top chunks with document, page and passage.*
 - [ ] **M2 Answers with citations + eval set**: answer endpoint with quoted passages and ids, verbatim quote check, "I don't know" path. Eval set of 50+ questions (answerable and unanswerable) scoring recall@k, MRR, answer accuracy (LLM judge + citation match) and refusal precision; `make eval` writes a report.
