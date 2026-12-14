@@ -11,7 +11,7 @@ from typing import Annotated, Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import ColumnElement, select, true
+from sqlalchemy import ColumnElement, and_, false, select, true
 from sqlalchemy.orm import Session
 
 from app import answer_settings
@@ -19,8 +19,9 @@ from app.access import Reader, get_reader, visible_to
 from app.answer import AnswerPipeline, UnknownModel, build_pipeline
 from app.api_library import shown_source
 from app.claude import ClaudeError
-from app.config import get_settings
+from app.config import Settings, get_settings
 from app.db import get_engine, get_session
+from app.demo import ONE_MODEL, RateLimiter, check_question, get_limiter, get_visitor
 from app.embeddings import EmbeddingError
 from app.models import Chunk, Document, Trace
 from app.schemas import (
@@ -44,11 +45,9 @@ from app.stats import Asked, since, summarise
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
-_ASK_ERRORS = {
-    status.HTTP_400_BAD_REQUEST: {"model": ApiError},
-    status.HTTP_503_SERVICE_UNAVAILABLE: {"model": ApiError},
-}
+_ASK_ERRORS = {code: {"model": ApiError} for code in (400, 403, 429, 503)}
 _NOT_FOUND = {status.HTTP_404_NOT_FOUND: {"model": ApiError}}
+Visitor = Annotated[uuid.UUID | None, Depends(get_visitor)]
 
 
 @lru_cache
@@ -68,14 +67,27 @@ def ask(
     request: AskRequest,
     pipeline: Annotated[AnswerPipeline, Depends(get_pipeline)],
     reader: Annotated[Reader, Depends(get_reader)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    limiter: Annotated[RateLimiter, Depends(get_limiter)],
+    visitor: Visitor,
 ) -> Any:
     """A cited answer, or "I don't know" with the closest passages, from the documents the
-    person may read."""
+    person may read. In demo mode a question may be refused (429): too long, too many, or the
+    day's budget spent."""
     with Session(pipeline.engine) as session:
         tuning = answer_settings.current(session, pipeline.settings, pipeline.embedder.model)
+        if settings.demo_mode:
+            if request.model not in (None, tuning.model):
+                raise HTTPException(403, ONE_MODEL)
+            check_question(session, settings, limiter, request.question, visitor)
     try:
         return pipeline.ask(
-            request.question, channel="web", reader=reader, model=request.model, tuning=tuning
+            request.question,
+            channel="web",
+            reader=reader,
+            model=request.model,
+            tuning=tuning,
+            visitor_id=visitor if settings.demo_mode else None,
         ).result
     except UnknownModel as error:
         raise HTTPException(400, str(error)) from error
@@ -151,16 +163,29 @@ def get_zone(
         raise HTTPException(400, "Unknown time zone.") from error
 
 
-def _readable(reader: Reader) -> ColumnElement[bool]:
-    """The traces a person may look at: their own, or every one for the administrator."""
+def get_readable(
+    reader: Annotated[Reader, Depends(get_reader)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    visitor: Visitor,
+) -> ColumnElement[bool]:
+    """The traces a request may look at, for a WHERE clause: the person's own, or every one for
+    the administrator. In demo mode, only those of the visitor's own questions, whoever the
+    page asks as: none without a visitor id, and never the eval's."""
+    if settings.demo_mode:
+        if visitor is None:
+            return false()
+        return and_(Trace.visitor_id == visitor, Trace.channel != "eval")
     return true() if reader.is_admin else Trace.person_id == reader.person_id
+
+
+Readable = Annotated[ColumnElement[bool], Depends(get_readable)]
 
 
 @router.get("/traces", operation_id="listTraces")
 def list_traces(
     session: Annotated[Session, Depends(get_session)],
     zone: Annotated[ZoneInfo, Depends(get_zone)],
-    reader: Annotated[Reader, Depends(get_reader)],
+    readable: Readable,
     period: TracePeriod | None = None,
     channel: Annotated[
         Channel | None, Query(description="Leave out for every channel but eval.")
@@ -168,9 +193,9 @@ def list_traces(
     limit: Annotated[int, Query(ge=1, le=1000)] = 200,
 ) -> list[TraceRecord]:
     """Questions asked, newest first: the person's own, or everyone's for the administrator.
-    Times are UTC."""
+    In demo mode, the visitor's own. Times are UTC."""
     query = select(Trace).order_by(Trace.created_at.desc(), Trace.id).limit(limit)
-    query = query.where(_readable(reader))
+    query = query.where(readable)
     query = query.where(Trace.channel == channel if channel else Trace.channel != "eval")
     if period:
         query = query.where(Trace.created_at >= since(period, zone, datetime.now(UTC)))
@@ -182,7 +207,7 @@ def list_traces(
 def get_trace_summary(
     session: Annotated[Session, Depends(get_session)],
     zone: Annotated[ZoneInfo, Depends(get_zone)],
-    reader: Annotated[Reader, Depends(get_reader)],
+    readable: Readable,
     period: TracePeriod,
 ) -> TraceStats:
     """Totals and latency over a period, for every channel but eval, over the traces the
@@ -190,7 +215,7 @@ def get_trace_summary(
     now = datetime.now(UTC)
     traces = session.scalars(
         select(Trace).where(
-            _readable(reader),
+            readable,
             Trace.channel != "eval",
             Trace.created_at >= since(period, zone, now),
         )
@@ -214,9 +239,10 @@ def get_trace(
     trace_id: uuid.UUID,
     session: Annotated[Session, Depends(get_session)],
     reader: Annotated[Reader, Depends(get_reader)],
+    readable: Readable,
 ) -> TraceDetail:
-    """One trace. Another person's is not found, unless the administrator asks."""
-    trace = session.scalar(select(Trace).where(Trace.id == trace_id, _readable(reader)))
+    """One trace. One that the list would not show is not found."""
+    trace = session.scalar(select(Trace).where(Trace.id == trace_id, readable))
     if trace is None:
         raise HTTPException(404, "No such trace.")
     return TraceDetail(

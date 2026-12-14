@@ -12,7 +12,7 @@ A milestone is done only when its exit check passes. When it does, tick it and a
   *Exit: `make eval` runs in CI on a subset; the full run's numbers are in the README.*
 - [ ] **M3 Connect screens + Slack + tracing**: swap Ask, Documents, Evaluation and Traces screens to the real API; upload triggers ingest with live progress; Slack bot answers mentions and DMs in threads with citations; traces recorded per question.
   *Exit: the owner asks the same question on the web and in Slack, gets cited answers, and sees both on the Traces screen.*
-- [ ] **M4 Stretch: freshness + permissions**: content hashing, re-ingest of changed docs only, deletes removed, scheduled re-sync; per-user/group access filtered inside SQL; Settings screen connected. Google Drive loader if time allows.
+- [x] **M4 Stretch: freshness + permissions** (done 14 Dec 2026; exit checks run in CI, PR #10): content hashing, re-ingest of changed docs only, deletes removed, scheduled re-sync; per-user/group access filtered inside SQL; Settings screen connected. Google Drive loader if time allows.
   *Exit: editing a source doc changes the answer after a sync; a restricted user gets "I don't know" for a doc they cannot see (test in CI).*
 - [ ] **M5 Showcase**: hosted demo, README with architecture diagram, eval table, cost/latency numbers and a short demo GIF.
   *Exit: a stranger can run it locally from the README, and the live demo link works.*

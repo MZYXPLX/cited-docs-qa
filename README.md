@@ -190,7 +190,7 @@ A Slack user linked to a demo person with `cited people --link` reads what that 
 
 ### API
 
-**There is no sign-in, so do not expose the API publicly.** Keep it on your own machine until protection arrives (milestone M5): anyone who can reach it can name any demo person, including the administrator, and so spend money on your keys, add documents and change settings. Docker Compose publishes it on `127.0.0.1` only. In a browser, only the front end's origin may read its replies or change anything (`CORS_ORIGINS`, by default `http://localhost:3000`), which stops other web pages from using it but is not sign-in.
+**There is no sign-in, so do not expose the API publicly unless it is in demo mode** (see [Deploying the demo](#deploying-the-demo)). Without it, anyone who can reach the API can name any demo person, including the administrator, and so spend money on your keys, add documents and change settings. Docker Compose publishes it on `127.0.0.1` only. In a browser, only the front end's origin may read its replies or change anything (`CORS_ORIGINS`, by default `http://localhost:3000`), which stops other web pages from using it but is not sign-in.
 
 With the API running, its routes are listed at <http://localhost:8000/docs>. Every route answers for the person named in the `X-Demo-Person` header, or for `DEMO_PERSON` without one.
 
@@ -209,6 +209,9 @@ With the API running, its routes are listed at <http://localhost:8000/docs>. Eve
 | `GET /people` | The demo people and their groups |
 | `GET /access`, `PUT /access/documents/{id}` | Groups, people and each document's groups; the administrator changes them |
 | `GET /access/people/{id}/documents` | The documents a person's search can return: your own, or anyone's for the administrator |
+| `GET /about` | Whether this copy is a public demo, whether anything can be changed, and where the code is |
+
+Demo mode changes some of this: `POST /ask` may refuse a question (429), every other change is refused (403), and the trace routes show only the questions sent with the same `X-Visitor-Id`.
 
 Saved settings are used by the web page and by `cited ask`. They win over `ANSWER_MODEL`, `ANSWER_THRESHOLD` and `SEARCH_TOP_K`, except that a threshold saved while another embedding model was in use is ignored. Eval runs use the environment, not the saved settings.
 
@@ -269,3 +272,80 @@ npm run lint
 npm run typecheck
 npm run build
 ```
+
+## Deploying the demo
+
+A public copy on free plans: the web page on Vercel, the API on Render (from `render.yaml`) and Postgres with pgvector on Supabase. The API runs in **demo mode** there. The Slack bot is not hosted, since it needs a process that never sleeps.
+
+### What demo mode does
+
+`DEMO_MODE=true` (off unless set; `render.yaml` sets it):
+
+- Uploads, syncs, group changes and settings changes are refused (403), whoever the page asks as.
+- A question is refused (429) when it is over 400 characters, when a visitor has asked 10 in 10 minutes, when all visitors together have asked 60 in 10 minutes, or once the day (UTC) has cost 1 dollar in traces. The browser chooses its visitor id and could send a new one, which is why there is also a limit for all visitors and a daily cap.
+- A visitor sees only the traces of their own questions, and the administrator sees no more. Traces older than 30 days are deleted when the API starts and every six hours while it runs.
+- Answers use the one model in the settings.
+
+The limits are `DEMO_QUESTION_MAX_CHARS`, `DEMO_VISITOR_QUESTIONS`, `DEMO_TOTAL_QUESTIONS`, `DEMO_RATE_WINDOW_SECONDS`, `DEMO_DAILY_SPEND_USD` and `DEMO_TRACE_DAYS`. The rate limit is held in memory, so a restart resets it.
+
+### 1. Keys and accounts
+
+The code must be on `main` in your GitHub repository. Sign up for [Supabase](https://supabase.com), [Render](https://render.com) and [Vercel](https://vercel.com) (signing in with GitHub is simplest), and get an [Anthropic API key](https://console.anthropic.com) and a [Voyage AI key](https://dash.voyageai.com). Set a monthly spend limit on the Anthropic account as well: the demo's daily cap is its own count, not the bill.
+
+### 2. Database on Supabase
+
+1. **New project.** Choose a region near Frankfurt, where `render.yaml` puts the API. Give the database a long password of letters and digits (other characters would have to be percent-encoded in the address).
+2. **Database**, **Extensions**: search for `vector` and enable it.
+3. **Integrations**, **Data API**: turn **Enable Data API** off. The app talks to Postgres directly, and left on, that API could expose the tables to anyone with the project's public key.
+4. **Connect** (top of the page): copy the **Session pooler** string, on port 5432, and put your password in it. It looks like `postgresql://postgres.<project>:<password>@<host>.pooler.supabase.com:5432/postgres`.
+
+Use the session pooler, not the other two. The direct connection is IPv6 only on the free plan, and Render's documentation does not say it can reach IPv6. The transaction pooler (port 6543) does not support prepared statements, which the database driver uses.
+
+### 3. Fill the database, from your computer
+
+Render's free plan has no shell, so this runs on your machine against Supabase. Put `VOYAGE_API_KEY` in `backend/.env`, then, in PowerShell from `backend/`:
+
+```powershell
+$env:DATABASE_URL = "postgresql://postgres.<project>:<password>@<host>.pooler.supabase.com:5432/postgres"
+uv run alembic upgrade head
+uv run cited seed-demo
+Remove-Item Env:DATABASE_URL
+```
+
+(In bash, use `export DATABASE_URL="..."` and `unset DATABASE_URL`.) Do not run the tests while it is set.
+
+`seed-demo` fetches the sample corpus, indexes it and lets only Drivers read the two drivers' hours pages, so that access by group can be seen: ask about drivers' hours as Sam, then as Tom. It is safe to run again, and indexes only what is new, changed or failed last time (a rate limit, say). If a publisher has edited a page since its hash was recorded, it indexes nothing and says which; `uv run cited seed-demo --accept-changes` takes the new versions, and records their hashes in `evals/corpus/sources.toml`.
+
+### 4. API on Render
+
+1. **New**, **Blueprint**, and choose the repository. Render reads `render.yaml`.
+2. It asks for the values that are not in the file:
+
+| Variable | Value |
+|---|---|
+| `DATABASE_URL` | The session pooler string from step 2 |
+| `ANTHROPIC_API_KEY` | Your Anthropic key |
+| `VOYAGE_API_KEY` | Your Voyage key |
+| `CORS_ORIGINS` | The web page's address. Not known yet: put `http://localhost:3000` and correct it in step 6 |
+
+3. Apply, and wait for the build. The container brings the tables up to date, then starts.
+4. Open `<the service's address>/health` (it should say `ok`) and `/about` (it should say `"demoMode": true`).
+
+Later pushes to `main` deploy once CI has passed.
+
+### 5. Web page on Vercel
+
+1. **Add New**, **Project**, and import the repository.
+2. Set **Root Directory** to `frontend`.
+3. Add the environment variable `NEXT_PUBLIC_API_URL`: the Render address, with no `/` at the end. Leave `NEXT_PUBLIC_USE_MOCKS` unset.
+4. **Deploy**, and copy the site's address.
+
+### 6. Let the page talk to the API
+
+In Render, open the service, **Environment**, and set `CORS_ORIGINS` to the site's address exactly, such as `https://cited-docs.vercel.app`: no path and no `/` at the end (several are separated by commas). Save; Render restarts the API. Vercel's preview addresses differ from this one and are not allowed.
+
+### Good to know
+
+- Render stops a free service after 15 minutes without requests, so the next visitor waits about a minute.
+- Supabase pauses a free project that is left unused; restore it from its dashboard.
+- The Evaluation screen shows the reports in `evals/reports/` as they were when the image was built, so commit a real run to show its scores.

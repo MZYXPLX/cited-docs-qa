@@ -1,0 +1,24 @@
+# The API on Render's free plan (D11). Its steps are in the README: "Deploying the demo".
+services:
+  - type: web
+    name: cited-docs-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass
+    envVars:
+      # The one value written here: a public copy must never start with changes open to anyone.
+      - key: DEMO_MODE
+        value: "true"
+      # The rest are asked for in Render and kept there.
+      - key: DATABASE_URL
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: VOYAGE_API_KEY
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false

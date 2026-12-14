@@ -14,7 +14,8 @@ export interface paths {
         /**
          * Ask
          * @description A cited answer, or "I don't know" with the closest passages, from the documents the
-         *     person may read.
+         *     person may read. In demo mode a question may be refused (429): too long, too many, or the
+         *     day's budget spent.
          */
         post: operations["ask"];
         delete?: never;
@@ -54,7 +55,7 @@ export interface paths {
         /**
          * List Traces
          * @description Questions asked, newest first: the person's own, or everyone's for the administrator.
-         *     Times are UTC.
+         *     In demo mode, the visitor's own. Times are UTC.
          */
         get: operations["listTraces"];
         put?: never;
@@ -95,7 +96,7 @@ export interface paths {
         };
         /**
          * Get Trace
-         * @description One trace. Another person's is not found, unless the administrator asks.
+         * @description One trace. One that the list would not show is not found.
          */
         get: operations["getTrace"];
         put?: never;
@@ -286,6 +287,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/about": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get About
+         * @description Whether this is a public demo, in which nothing can be changed, and where the code is.
+         */
+        get: operations["getAbout"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/connections": {
         parameters: {
             query?: never;
@@ -408,6 +429,21 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * About
+         * @description What kind of copy of the app this is.
+         */
+        About: {
+            /** Demomode */
+            demoMode: boolean;
+            /**
+             * Writesenabled
+             * @description False when documents, access and settings cannot be changed.
+             */
+            writesEnabled: boolean;
+            /** Repositoryurl */
+            repositoryUrl: string | null;
+        };
         /** AccessDocument */
         AccessDocument: {
             /**
@@ -1262,6 +1298,7 @@ export interface components {
     headers: never;
     pathItems: never;
 }
+export type About = components['schemas']['About'];
 export type AccessDocument = components['schemas']['AccessDocument'];
 export type AccessGroup = components['schemas']['AccessGroup'];
 export type AccessOverview = components['schemas']['AccessOverview'];
@@ -1332,6 +1369,8 @@ export interface operations {
             header?: {
                 /** @description The demo person to ask as (not sign-in). Without it, the default one. */
                 "X-Demo-Person"?: string | null;
+                /** @description A random id for the browser. In demo mode, its traces are the ones shown. */
+                "X-Visitor-Id"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -1360,6 +1399,15 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -1367,6 +1415,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
             /** @description Service Unavailable */
@@ -1436,6 +1493,8 @@ export interface operations {
             header?: {
                 /** @description The demo person to ask as (not sign-in). Without it, the default one. */
                 "X-Demo-Person"?: string | null;
+                /** @description A random id for the browser. In demo mode, its traces are the ones shown. */
+                "X-Visitor-Id"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -1472,6 +1531,8 @@ export interface operations {
             header?: {
                 /** @description The demo person to ask as (not sign-in). Without it, the default one. */
                 "X-Demo-Person"?: string | null;
+                /** @description A random id for the browser. In demo mode, its traces are the ones shown. */
+                "X-Visitor-Id"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -1504,6 +1565,8 @@ export interface operations {
             header?: {
                 /** @description The demo person to ask as (not sign-in). Without it, the default one. */
                 "X-Demo-Person"?: string | null;
+                /** @description A random id for the browser. In demo mode, its traces are the ones shown. */
+                "X-Visitor-Id"?: string | null;
             };
             path: {
                 trace_id: string;
@@ -1632,6 +1695,15 @@ export interface operations {
             };
             /** @description Bad Request */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1800,6 +1872,15 @@ export interface operations {
             };
             /** @description Bad Request */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1998,6 +2079,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getAbout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["About"];
                 };
             };
         };

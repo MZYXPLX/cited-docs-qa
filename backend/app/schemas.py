@@ -36,6 +36,16 @@ class ApiError(ApiModel):
     detail: str
 
 
+class About(ApiModel):
+    """What kind of copy of the app this is."""
+
+    demo_mode: bool
+    writes_enabled: bool = Field(
+        description="False when documents, access and settings cannot be changed."
+    )
+    repository_url: str | None
+
+
 # Asking
 
 

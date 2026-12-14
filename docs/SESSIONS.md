@@ -2,6 +2,32 @@
 
 One entry per working session, newest first. Workers add theirs on their branch at the end of each session.
 
+## 14 Dec 2026: M5a demo mode and deploy config, back end, worker
+
+- **Did, demo mode (`DEMO_MODE`, off by default; `app/demo.py`):** every write but `POST /ask` is refused with 403 (in the middleware, so a new route is closed until opened, and an upload is refused before it is read). `POST /ask` refuses with 429 a question over 400 characters, past 10 per visitor or 60 in all per 10 minutes (with `Retry-After`), or once the day's traces (UTC, every channel) reach 1 dollar; limits are `DEMO_*` settings. Migration `0006` adds `traces.visitor_id` from `X-Visitor-Id`; in demo mode the trace list, summary and detail show only that visitor's, never eval, and the administrator sees no more. Traces older than 30 days are deleted **at start-up and every 6 hours while the API runs** (no `cited prune`). `GET /about` returns `demoMode`, `writesEnabled`, `repositoryUrl`.
+- **Did, deploy:** `render.yaml`; `backend/Dockerfile` now builds from the repository root (so the image has the example questions and eval reports) and takes `PORT`, with its ignore list in `backend/Dockerfile.dockerignore`; `docker-compose.yml` follows; `cited seed-demo` (the two drivers' hours pages are for Drivers only); a `postgresql://` address is accepted; CI builds and runs the image; README "Deploying the demo"; `.env.example` (names only); types regenerated (`lib/api/types.ts`). CORS origins already came from `CORS_ORIGINS`; the visitor header is now allowed.
+- **Checked:** `ruff check`, `ruff format --check`, `pytest` (264 passed, new: `test_demo.py`), `check:api`, typecheck. Built the image and ran it in demo mode with `PORT=10000` against a throwaway database with `vector` in an `extensions` schema, as Supabase has it: migrations, `/health`, `/about`, seed (22 documents, Tom sees 20), asking, own traces only, 403s, CORS preflight. Not root, no dev tools. Database dropped, image removed, database stopped.
+- **Not checked:** nothing has been deployed; `render.yaml` only parses; Supabase, Render and Vercel menu names come from their docs or memory, not from a signed-in dashboard; CI has not run; no real Claude or Voyage calls.
+- **Stopped at:** branch `m5-showcase`, not committed. Next step: PM review.
+- **For the PM, choices to review:**
+  - `render.yaml` writes one value, `DEMO_MODE: "true"`, against "names only": a forgotten box would expose every write. All other variables are names.
+  - The visitor limit is on the id the browser sends, not the address: Render does not document which header carries the client's address. The all-visitors limit and the daily cap hold against new ids.
+  - In demo mode a per-question `model` other than the saved one is refused (403), so a visitor cannot pick the dearer model. The page does not send one.
+  - D12 also speaks of an "access gate" for the hosted demo. None was asked for here or built; demo mode is what stands between the public and the API.
+- **For the PM, to do:** delete `backend/.dockerignore`, which no build reads any more.
+
+## 14 Dec 2026: M5b part 1, front-end pages and metadata for the demo, worker
+
+- **Did:** `/privacy` and `/terms` (`components/shell/prose.tsx`); a footer on every page with both, the repository and the corpus credit line; a title and description per page, Open Graph and Twitter tags, a share image drawn at build time (`app/opengraph-image.tsx`) and a favicon with a dark variant; a random visitor id kept in local storage and sent as `X-Visitor-Id` with every request (`lib/api/visitor.ts`, `http.ts`); `frontend/README.md` with the Vercel settings.
+- **Checked:** lint, typecheck and build pass. In the browser: both new pages and the footer at 1280 and 390 px in light and dark, no sideways scroll, the footer on all five screens, both favicon variants. With mocks switched off for a moment (a temporary `.env.development.local`, deleted): no "Sample data" note anywhere and the same visitor id on every request. The production build loads no env file. Server stopped.
+- **Not checked:** the header against a running API; a production server (only its build); the share image on a real social site; Vercel.
+- **Stopped at:** branch `m5-showcase`, not committed. Next step: PM review, then part 2 (demo-mode states).
+- **For the PM, choices to review:**
+  - The privacy page also names Vercel, Render and Supabase (D11) and says the demo's owner can read what is stored. It should be read against the finished demo mode.
+  - The share image quotes one sentence of GOV.UK's "Holiday entitlement", word for word, with its licence.
+  - The build now fetches the share image's fonts from Google Fonts, as `next/font` already does.
+  - No custom domain (in the pre-launch checklist): that needs the owner.
+
 ## 14 Dec 2026: M4 access by group and freshness, worker
 
 - **Did, access (D12, D16):** migration `0005_access` (groups, people, person_groups, document_groups, seeds for Everyone plus four Corvale Freight groups, five demo people with Mei Foster as administrator, a service person for the eval and CLI; existing documents join Everyone; `traces.person_id`, `documents.origin`, `documents.updated_at`). `app/access.py` holds the reader, the `X-Demo-Person` dependency and the admin check. The group filter is an EXISTS inside both search queries (vector, with the HNSW iterative scan kept, and full text). Guarded: `/passages/{id}` (404, same reply as a missing one), documents and chunks, the Ask overview, traces list, summary and detail (own only, admin all; stored snapshots drop documents the person can no longer read), "I don't know" suggestions, Slack (`cited people --link`; unlinked users read Everyone), eval and CLI (service person; `--as`, `--group`). Admin-only with 403: `PUT /settings`, `PUT /access/documents/{id}`, upload with `groups`. New `GET /people`.

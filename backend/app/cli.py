@@ -1,10 +1,11 @@
 """The `cited` command: ingest documents, search them, ask questions, list the demo people, run
-the Slack bot and the eval, and fetch the sample corpus."""
+the Slack bot and the eval, fetch the sample corpus and fill a demo with it."""
 
 import argparse
 import logging
 import sys
 from collections import Counter
+from collections.abc import Iterable
 from pathlib import Path
 
 from pydantic import ValidationError
@@ -19,7 +20,7 @@ from app.config import Settings, get_settings
 from app.crawl import CrawlError, PoliteClient
 from app.db import get_engine
 from app.embeddings import EmbeddingError, get_embedder
-from app.ingest import Ingestor, ingest_path, ingest_sitemap
+from app.ingest import Ingestor, Outcome, ingest_path, ingest_sitemap
 from app.loaders import LoaderError
 from app.models import Chunk, Document, Group, Person
 from app.schemas import Answer, Passage
@@ -38,6 +39,8 @@ def main(argv: list[str] | None = None) -> int:
             settings = _settings(args, database=False)
             return _fetch(settings, args.dir, args.accept_changes)
         settings = _settings(args)
+        if args.command == "seed-demo":
+            return _seed_demo(settings, args.dir, args.accept_changes)
         if args.command == "ingest":
             return _ingest(settings, args.target, args.max_pages, args.prefix, args.groups)
         if args.command == "search":
@@ -152,12 +155,18 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--reports", type=Path, default=evaluation.REPORTS)
 
     fetch = commands.add_parser("fetch", help="download and check the sample corpus")
-    fetch.add_argument("--dir", type=Path, default=corpus.DEFAULT_DIRECTORY)
-    fetch.add_argument(
-        "--accept-changes",
-        action="store_true",
-        help="save sources that no longer match and record their new hashes",
+    seed = commands.add_parser(
+        "seed-demo",
+        help="fetch the sample corpus and index it, with some documents for some groups only; "
+        "safe to run again",
     )
+    for command in (fetch, seed):
+        command.add_argument("--dir", type=Path, default=corpus.DEFAULT_DIRECTORY)
+        command.add_argument(
+            "--accept-changes",
+            action="store_true",
+            help="save sources that no longer match and record their new hashes",
+        )
     return parser
 
 
@@ -204,7 +213,11 @@ def _ingest(
         )
     else:
         outcomes = ingest_path(ingestor, Path(target), groups=groups)
+    return _report(outcomes, target)
 
+
+def _report(outcomes: Iterable[Outcome], target: str) -> int:
+    """A line for each document as it is indexed, and the totals."""
     counts: Counter[str] = Counter()
     tokens = 0
     for outcome in outcomes:
@@ -220,6 +233,31 @@ def _ingest(
     summary = ", ".join(f"{counts[s]} {s}" for s in statuses)
     print(f"\n{summary}. Embedding tokens: {tokens}.")
     return 1 if counts["failed"] else 0
+
+
+# The demo
+
+
+def _seed_demo(settings: Settings, directory: Path, accept_changes: bool) -> int:
+    """Fill a demo's library: the sample corpus, with a few documents for some groups only.
+    Run again, it indexes only what has changed."""
+    embedder = get_embedder(settings)  # before downloading, so that a missing key shows at once
+    if _fetch(settings, directory, accept_changes):
+        return _fail("Not every document could be fetched, so none was indexed.")
+    print()
+    ingestor = Ingestor(get_engine(), embedder, settings)
+    outcomes = ingest_path(ingestor, directory, groups_by_address=corpus.DEMO_GROUPS)
+    if code := _report(outcomes, str(directory)):
+        return code
+    with Session(get_engine()) as session:
+        names = {group.id: group.name for group in session.scalars(select(Group))}
+        titles = session.execute(
+            select(Document.source, Document.title).where(Document.source.in_(corpus.DEMO_GROUPS))
+        ).all()
+    print("\nNot for everyone:")
+    for source, title in sorted(titles, key=lambda row: row.title):
+        print(f"  {title}: {', '.join(names[g] for g in corpus.DEMO_GROUPS[source])}")
+    return 0
 
 
 # Search and stats

@@ -72,6 +72,7 @@ class _Run:
     channel: Channel
     reader: Reader
     top_k: int
+    visitor_id: uuid.UUID | None = None
     ms: dict[Stage, float] = field(default_factory=lambda: dict.fromkeys(STAGES, 0.0))
     cost: dict[Stage, float] = field(default_factory=lambda: dict.fromkeys(STAGES, 0.0))
     embed_tokens: int = 0
@@ -141,9 +142,10 @@ class AnswerPipeline:
         model: str | None = None,
         depth: int = 0,
         tuning: Tuning | None = None,
+        visitor_id: uuid.UUID | None = None,
     ) -> Outcome:
         """`reader` is whose access the search runs with. `depth` retrieves further than the
-        model reads, to see where a passage ranked."""
+        model reads, to see where a passage ranked. `visitor_id` goes on the trace."""
         settings = self.settings
         tuning = tuning or self.default_tuning()
         model = model or tuning.model
@@ -151,7 +153,13 @@ class AnswerPipeline:
             offered = ", ".join(settings.answer_models)
             raise UnknownModel(f"Unknown model '{model}'. Choose one of: {offered}.")
 
-        run = _Run(question=question.strip(), channel=channel, reader=reader, top_k=tuning.top_k)
+        run = _Run(
+            question=question.strip(),
+            channel=channel,
+            reader=reader,
+            top_k=tuning.top_k,
+            visitor_id=visitor_id,
+        )
         try:
             result = self._reply(run, model, tuning, max(depth, tuning.top_k))
         except Exception:
@@ -259,6 +267,7 @@ class AnswerPipeline:
             question=run.question,
             channel=run.channel,
             person_id=run.reader.person_id,
+            visitor_id=run.visitor_id,
             outcome=outcome,
             model=run.model,
             embedding_model=self.embedder.model,
