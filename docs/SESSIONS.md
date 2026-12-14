@@ -2,6 +2,14 @@
 
 One entry per working session, newest first. Workers add theirs on their branch at the end of each session.
 
+## 14 Dec 2026: front-end hosting moved to Netlify, worker
+
+- **Did:** added `netlify.toml` (base `frontend`, publish `.next`, Node 24, the API's address for production builds; no plugin package). `metadataBase` in `app/layout.tsx` comes from Netlify's `URL`. Render service renamed `cited-docs-qa-api`. README, front-end README, privacy page and `frontend/.gitignore` now say Netlify.
+- **Checked:** lint, typecheck, build, `check:api`; `netlify.toml` parses. A build with `URL` set gives the share image the `netlify.app` address, a plain build gives `localhost:3000`.
+- **Not checked:** no Netlify or Render deploy. Netlify's docs promise Next.js 13.5 onwards but do not name 16.5; Render's do not say exactly how the service name becomes the address.
+- **Stopped at:** branch `netlify-hosting`, not committed. Next step: PM review.
+- **For the PM:** after the first deploy, set the project name in Netlify and deploy again, or the share image keeps the first address (README step 5).
+
 ## 14 Dec 2026: M5c README showcase pass, worker
 
 - **Did:** rewrote `README.md` (what it is, a Mermaid request path, design choices, evals block, keyless and keyed quickstarts; Slack and "Deploying the demo" kept, now collapsed). Command, setting and route reference moved to the new `docs/architecture.md`. New `cited eval --update-readme` writes the newest finished, full, real-model report between two marker comments, with no keys or database; a test fails if the README and the reports differ. `read_reports` now serves both it and `GET /eval/runs`.

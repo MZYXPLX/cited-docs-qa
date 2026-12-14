@@ -1,7 +1,7 @@
 # The API on Render's free plan (D11). Its steps are in the README: "Deploying the demo".
 services:
   - type: web
-    name: cited-docs-api
+    name: cited-docs-qa-api
     runtime: docker
     plan: free
     region: frankfurt

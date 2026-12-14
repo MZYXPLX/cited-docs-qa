@@ -35,7 +35,7 @@ Once the owner has added the keys (PM does the rest):
 1. M1 exit: `cited fetch`, `cited ingest`, CLI searches with real embeddings.
 2. M2 exit: full eval, threshold picked from the sweep, `cited eval --update-readme`, numbers committed.
 3. M3 exit (needs the Slack app): the same question on the web and in Slack, both in Traces.
-4. M5 exit (needs Supabase, Render, Vercel accounts): deploy per the README, `cited seed-demo`, live demo line in the README, real screenshots or a GIF, a clean-clone run of the quickstart.
+4. M5 exit (needs Supabase, Render, Netlify accounts): deploy per the README, `cited seed-demo`, live demo line in the README, real screenshots or a GIF, a clean-clone run of the quickstart.
 
 ## Known issues
 
@@ -52,4 +52,4 @@ Once the owner has added the keys (PM does the rest):
 
 - Voyage AI key and Anthropic API key in `backend/.env` (never in chat). Unblocks M1 and M2 exits.
 - Slack app made from `slack/manifest.yaml`, tokens in `backend/.env`. Unblocks M3 exit.
-- Free accounts on Supabase, Render and Vercel (README, "Deploying the demo"). Unblocks M5 exit. A custom domain is optional and the owner's call.
+- Free accounts on Supabase, Render and Netlify (README, "Deploying the demo"). Unblocks M5 exit. A custom domain is optional and the owner's call.
