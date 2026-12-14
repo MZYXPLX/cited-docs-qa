@@ -1,358 +1,1910 @@
-// Hand-written until the API exists (S1). M3 replaces this file with types
-// generated from FastAPI's OpenAPI schema.
+// Generated from the back end's OpenAPI schema by `npm run gen:api`. Do not edit.
+// Change backend/app/schemas.py and generate again.
 
-export type DocumentKind = "pdf" | "help-page" | "markdown" | "html";
-
-export interface DocumentSummary {
-  documentId: string;
-  title: string;
-  kind: DocumentKind;
-  /** File name for an uploaded file, address for a help-centre page. */
-  source: string;
+export interface paths {
+    "/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask
+         * @description A cited answer, or "I don't know" with the closest passages.
+         */
+        post: operations["ask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/passages/{chunk_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Source Passage
+         * @description One passage with the text around it, for reading a quote in context.
+         */
+        get: operations["getSourcePassage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/traces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Traces
+         * @description Questions asked, newest first. Times are UTC.
+         */
+        get: operations["listTraces"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/traces/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Trace Summary
+         * @description Totals and latency over a period, for every channel but eval.
+         */
+        get: operations["getTraceSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/traces/{trace_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Trace */
+        get: operations["getTrace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/overview/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Ask Overview */
+        get: operations["getAskOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Documents
+         * @description Every document, newest first, including those still being read and those that failed.
+         */
+        get: operations["listDocuments"];
+        put?: never;
+        /**
+         * Upload Document
+         * @description Add one PDF, Markdown or HTML file. It is read at once and indexed after the reply; the
+         *     document list says when it is ready. A file with the same name replaces the earlier one.
+         */
+        post: operations["uploadDocuments"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/{document_id}/chunks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get First Chunks
+         * @description The opening passages of one document, in reading order.
+         */
+        get: operations["getFirstChunks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Source */
+        get: operations["getSource"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/source/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Sync Status */
+        get: operations["getSyncStatus"];
+        put?: never;
+        /**
+         * Sync Source
+         * @description Start reading the help centre, unless that is already under way. `getSyncStatus` says
+         *     how it goes.
+         */
+        post: operations["syncSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/eval/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Eval Runs */
+        get: operations["listEvalRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/eval/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Eval Run */
+        get: operations["getEvalRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/eval/runs/{run_id}/questions/{question_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Eval Question */
+        get: operations["getEvalQuestion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Answer Settings */
+        get: operations["getAnswerSettings"];
+        /**
+         * Save Answer Settings
+         * @description Replies with the settings as stored, which apply from the next question on.
+         */
+        put: operations["saveAnswerSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Connections */
+        get: operations["getConnections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Access */
+        get: operations["getAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/access/people/{person_id}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Searchable Documents
+         * @description People arrive with access control; until then there is no one to ask about.
+         */
+        get: operations["getSearchableDocuments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Health */
+        get: operations["health_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
-
-export type DocumentStatus =
-  | { state: "ready" }
-  | { state: "processing" }
-  | { state: "failed"; reason: string };
-
-/** A document as the library shows it. */
-export interface LibraryDocument extends DocumentSummary {
-  /** Pages for a PDF, sections for everything else. Null until it has been read. */
-  extent: { unit: "page" | "section"; count: number } | null;
-  chunkCount: number | null;
-  sizeBytes: number;
-  /** ISO 8601. */
-  addedAt: string;
-  /** ISO 8601 time of the last successful read, or null if it has not happened yet. */
-  lastSyncedAt: string | null;
-  status: DocumentStatus;
+export type webhooks = Record<string, never>;
+export interface components {
+    schemas: {
+        /** AccessDocument */
+        AccessDocument: {
+            /**
+             * Documentid
+             * Format: uuid
+             */
+            documentId: string;
+            /** Title */
+            title: string;
+            kind: components["schemas"]["DocumentKind"];
+            /**
+             * Source
+             * @description File name for an uploaded file, address for a help-centre or web page.
+             */
+            source: string;
+            /** Groupids */
+            groupIds: string[];
+        };
+        /** AccessGroup */
+        AccessGroup: {
+            /** Groupid */
+            groupId: string;
+            /** Name */
+            name: string;
+        };
+        /** AccessOverview */
+        AccessOverview: {
+            /** Groups */
+            groups: components["schemas"]["AccessGroup"][];
+            /** People */
+            people: components["schemas"]["Person"][];
+            /** Documents */
+            documents: components["schemas"]["AccessDocument"][];
+        };
+        /** Answer */
+        Answer: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            status: "answered";
+            question: components["schemas"]["Question"];
+            /** Sentences */
+            sentences: components["schemas"]["Sentence"][];
+            /** Citations */
+            citations: components["schemas"]["Citation"][];
+            trace: components["schemas"]["TraceSummary"];
+        };
+        /** AnswerModel */
+        AnswerModel: {
+            /** Modelid */
+            modelId: string;
+            /** Name */
+            name: string;
+            /** Note */
+            note: string;
+        };
+        /** AnswerSettings */
+        AnswerSettings: {
+            /** Model */
+            model: string;
+            /** Confidencethreshold */
+            confidenceThreshold: number;
+            /** Topk */
+            topK: number;
+        };
+        /** AnswerSettingsOverview */
+        AnswerSettingsOverview: {
+            settings: components["schemas"]["AnswerSettings"];
+            /** Models */
+            models: components["schemas"]["AnswerModel"][];
+        };
+        /** ApiError */
+        ApiError: {
+            /** Detail */
+            detail: string;
+        };
+        /** AskOverview */
+        AskOverview: {
+            /** Organisation */
+            organisation: string;
+            /**
+             * Documents
+             * @description Those that can be quoted from.
+             */
+            documents: components["schemas"]["DocumentSummary"][];
+            /** Examplequestions */
+            exampleQuestions: components["schemas"]["ExampleQuestion"][];
+        };
+        /** AskRequest */
+        AskRequest: {
+            /** Question */
+            question: string;
+            /**
+             * Model
+             * @description One of the offered answer models. Leave out for the one in the settings.
+             */
+            model?: string | null;
+        };
+        AskResult: components["schemas"]["Answer"] | components["schemas"]["Refusal"];
+        /** Body_uploadDocuments */
+        Body_uploadDocuments: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+        };
+        /** @enum {string} */
+        Channel: "web" | "slack" | "cli" | "eval";
+        /** Citation */
+        Citation: {
+            /**
+             * Chunkid
+             * Format: uuid
+             */
+            chunkId: string;
+            /**
+             * Documentid
+             * Format: uuid
+             */
+            documentId: string;
+            /** Documenttitle */
+            documentTitle: string;
+            /**
+             * Page
+             * @description PDF page number, or null for sources without pages.
+             */
+            page: number | null;
+            /**
+             * Heading
+             * @description Section heading, or null when the source has none.
+             */
+            heading: string | null;
+            /** Quote */
+            quote: string;
+            /**
+             * Startoffset
+             * @description Where `quote` starts in the chunk text, in UTF-16 code units, as JavaScript string indices count.
+             */
+            startOffset: number;
+            /**
+             * Endoffset
+             * @description Where `quote` ends, counted the same way.
+             */
+            endOffset: number;
+            /**
+             * Marker
+             * @description The number shown in the answer.
+             */
+            marker: number;
+        };
+        /** Connections */
+        Connections: {
+            slack: components["schemas"]["SlackConnection"];
+            /** Keys */
+            keys: components["schemas"]["ServiceKey"][];
+        };
+        /** DocumentChunk */
+        DocumentChunk: {
+            /**
+             * Chunkid
+             * Format: uuid
+             */
+            chunkId: string;
+            /** Page */
+            page: number | null;
+            /** Heading */
+            heading: string | null;
+            /** Text */
+            text: string;
+        };
+        /** @enum {string} */
+        DocumentKind: "pdf" | "help-page" | "markdown" | "html";
+        DocumentStatus: components["schemas"]["ReadyStatus"] | components["schemas"]["ProcessingStatus"] | components["schemas"]["FailedStatus"];
+        /** DocumentSummary */
+        DocumentSummary: {
+            /**
+             * Documentid
+             * Format: uuid
+             */
+            documentId: string;
+            /** Title */
+            title: string;
+            kind: components["schemas"]["DocumentKind"];
+            /**
+             * Source
+             * @description File name for an uploaded file, address for a help-centre or web page.
+             */
+            source: string;
+        };
+        /** EvalQuestionDetail */
+        EvalQuestionDetail: {
+            /** Questionid */
+            questionId: string;
+            /** Question */
+            question: string;
+            type: components["schemas"]["QuestionType"];
+            /** Expecteddocument */
+            expectedDocument: string | null;
+            /** Rank */
+            rank: number | null;
+            /** Refused */
+            refused: boolean;
+            verdict: components["schemas"]["Verdict"] | null;
+            /** Quotesverified */
+            quotesVerified: boolean | null;
+            trace: components["schemas"]["TraceSummary"];
+            /** Expectedanswer */
+            expectedAnswer: string;
+            /** Actualanswer */
+            actualAnswer: string | null;
+            /** Quotes */
+            quotes: components["schemas"]["EvalQuote"][];
+            /** Retrieved */
+            retrieved: components["schemas"]["EvalRetrievedChunk"][];
+            /** Judgereason */
+            judgeReason: string;
+        };
+        /** EvalQuote */
+        EvalQuote: {
+            /** Chunkid */
+            chunkId: string | null;
+            /** Documenttitle */
+            documentTitle: string | null;
+            /** Quote */
+            quote: string;
+            /** Verified */
+            verified: boolean;
+        };
+        /** EvalResult */
+        EvalResult: {
+            /** Questionid */
+            questionId: string;
+            /** Question */
+            question: string;
+            type: components["schemas"]["QuestionType"];
+            /** Expecteddocument */
+            expectedDocument: string | null;
+            /** Rank */
+            rank: number | null;
+            /** Refused */
+            refused: boolean;
+            verdict: components["schemas"]["Verdict"] | null;
+            /** Quotesverified */
+            quotesVerified: boolean | null;
+            trace: components["schemas"]["TraceSummary"];
+        };
+        /** EvalRetrievedChunk */
+        EvalRetrievedChunk: {
+            /**
+             * Rank
+             * @description 1 is the closest match.
+             */
+            rank: number;
+            /**
+             * Chunkid
+             * Format: uuid
+             */
+            chunkId: string;
+            /** Documenttitle */
+            documentTitle: string;
+            /** Page */
+            page: number | null;
+            /** Heading */
+            heading: string | null;
+            /**
+             * Cited
+             * @description The answer quotes this chunk.
+             */
+            cited: boolean;
+            /** Text */
+            text: string;
+            /** Expected */
+            expected: boolean;
+        };
+        /** EvalRun */
+        EvalRun: {
+            /** Runid */
+            runId: string;
+            /**
+             * Startedat
+             * Format: date-time
+             */
+            startedAt: string;
+            /** Commit */
+            commit: string;
+            /** Model */
+            model: string;
+            /** Change */
+            change: string;
+            /** Questioncount */
+            questionCount: number;
+            /** Costusd */
+            costUsd: number;
+            scores: components["schemas"]["EvalScores"];
+            /**
+             * Mode
+             * @description `fake` runs used stand-in models: their scores say nothing about quality.
+             * @enum {string}
+             */
+            mode: "real" | "fake";
+            /**
+             * Subset
+             * @enum {string}
+             */
+            subset: "full" | "smoke";
+        };
+        /** EvalRunDetail */
+        EvalRunDetail: {
+            /** Runid */
+            runId: string;
+            /**
+             * Startedat
+             * Format: date-time
+             */
+            startedAt: string;
+            /** Commit */
+            commit: string;
+            /** Model */
+            model: string;
+            /** Change */
+            change: string;
+            /** Questioncount */
+            questionCount: number;
+            /** Costusd */
+            costUsd: number;
+            scores: components["schemas"]["EvalScores"];
+            /**
+             * Mode
+             * @description `fake` runs used stand-in models: their scores say nothing about quality.
+             * @enum {string}
+             */
+            mode: "real" | "fake";
+            /**
+             * Subset
+             * @enum {string}
+             */
+            subset: "full" | "smoke";
+            /** Results */
+            results: components["schemas"]["EvalResult"][];
+        };
+        /** EvalScores */
+        EvalScores: {
+            recallAt5: components["schemas"]["Share"];
+            /** Mrr */
+            mrr: number;
+            answerAccuracy: components["schemas"]["Share"];
+            citationMatch: components["schemas"]["Share"];
+            refusalPrecision: components["schemas"]["Share"];
+            refusalRecall: components["schemas"]["Share"];
+        };
+        /** ExampleQuestion */
+        ExampleQuestion: {
+            /** Id */
+            id: string;
+            /** Text */
+            text: string;
+        };
+        /** Extent */
+        Extent: {
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "page" | "section";
+            /** Count */
+            count: number;
+        };
+        /** FailedStatus */
+        FailedStatus: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            state: "failed";
+            /** Reason */
+            reason: string;
+        };
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
+        };
+        /** Health */
+        Health: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "error";
+            /**
+             * Db
+             * @enum {string}
+             */
+            db: "ok" | "error";
+        };
+        /** HelpCentreSource */
+        HelpCentreSource: {
+            /**
+             * Sitemapurl
+             * @description Null when no help centre is set up.
+             */
+            sitemapUrl: string | null;
+            /** Pagesfound */
+            pagesFound: number;
+            /** Lastsyncedat */
+            lastSyncedAt: string | null;
+        };
+        /** LatencyBucket */
+        LatencyBucket: {
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /** Questions */
+            questions: number;
+            /**
+             * P50Ms
+             * @description Null when nothing was replied to.
+             */
+            p50Ms: number | null;
+            /** P95Ms */
+            p95Ms: number | null;
+        };
+        /** LibraryDocument */
+        LibraryDocument: {
+            /**
+             * Documentid
+             * Format: uuid
+             */
+            documentId: string;
+            /** Title */
+            title: string;
+            kind: components["schemas"]["DocumentKind"];
+            /**
+             * Source
+             * @description File name for an uploaded file, address for a help-centre or web page.
+             */
+            source: string;
+            /** @description Null until the document has been read. */
+            extent: components["schemas"]["Extent"] | null;
+            /** Chunkcount */
+            chunkCount: number | null;
+            /** Sizebytes */
+            sizeBytes: number;
+            /**
+             * Addedat
+             * Format: date-time
+             */
+            addedAt: string;
+            /** Lastsyncedat */
+            lastSyncedAt: string | null;
+            status: components["schemas"]["DocumentStatus"];
+        };
+        /**
+         * Passage
+         * @description An exact piece of text from one chunk of one document.
+         */
+        Passage: {
+            /**
+             * Chunkid
+             * Format: uuid
+             */
+            chunkId: string;
+            /**
+             * Documentid
+             * Format: uuid
+             */
+            documentId: string;
+            /** Documenttitle */
+            documentTitle: string;
+            /**
+             * Page
+             * @description PDF page number, or null for sources without pages.
+             */
+            page: number | null;
+            /**
+             * Heading
+             * @description Section heading, or null when the source has none.
+             */
+            heading: string | null;
+            /** Quote */
+            quote: string;
+            /**
+             * Startoffset
+             * @description Where `quote` starts in the chunk text, in UTF-16 code units, as JavaScript string indices count.
+             */
+            startOffset: number;
+            /**
+             * Endoffset
+             * @description Where `quote` ends, counted the same way.
+             */
+            endOffset: number;
+        };
+        /** Person */
+        Person: {
+            /** Personid */
+            personId: string;
+            /** Name */
+            name: string;
+            /** Groupids */
+            groupIds: string[];
+        };
+        /** ProcessingStatus */
+        ProcessingStatus: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            state: "processing";
+        };
+        /** Question */
+        Question: {
+            /** Text */
+            text: string;
+        };
+        /** @enum {string} */
+        QuestionType: "answerable" | "unanswerable";
+        /** ReadyStatus */
+        ReadyStatus: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            state: "ready";
+        };
+        /**
+         * Refusal
+         * @description The "I don't know" result.
+         */
+        Refusal: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            status: "unknown";
+            question: components["schemas"]["Question"];
+            /**
+             * Reason
+             * @description Why the closest passages were not enough.
+             */
+            reason: string;
+            /** Closest */
+            closest: components["schemas"]["Passage"][];
+            trace: components["schemas"]["TraceSummary"];
+        };
+        /** RetrievedChunk */
+        RetrievedChunk: {
+            /**
+             * Rank
+             * @description 1 is the closest match.
+             */
+            rank: number;
+            /**
+             * Chunkid
+             * Format: uuid
+             */
+            chunkId: string;
+            /** Documenttitle */
+            documentTitle: string;
+            /** Page */
+            page: number | null;
+            /** Heading */
+            heading: string | null;
+            /**
+             * Cited
+             * @description The answer quotes this chunk.
+             */
+            cited: boolean;
+        };
+        /** Sentence */
+        Sentence: {
+            /** Text */
+            text: string;
+            /**
+             * Markers
+             * @description Markers of the citations that back this sentence.
+             */
+            markers: number[];
+        };
+        /** ServiceKey */
+        ServiceKey: {
+            /** Variable */
+            variable: string;
+            /** Service */
+            service: string;
+            /**
+             * Isset
+             * @description The value itself is never sent.
+             */
+            isSet: boolean;
+        };
+        /** Share */
+        Share: {
+            /** Hits */
+            hits: number;
+            /** Of */
+            of: number;
+        };
+        /** SlackConnection */
+        SlackConnection: {
+            /** Connected */
+            connected: boolean;
+        };
+        /**
+         * SourcePassage
+         * @description A chunk with the text around it, for reading a quote in context.
+         */
+        SourcePassage: {
+            /**
+             * Chunkid
+             * Format: uuid
+             */
+            chunkId: string;
+            /**
+             * Documentid
+             * Format: uuid
+             */
+            documentId: string;
+            /** Documenttitle */
+            documentTitle: string;
+            documentKind: components["schemas"]["DocumentKind"];
+            /**
+             * Source
+             * @description File name for an uploaded file, address for a help-centre or web page.
+             */
+            source: string;
+            /** Page */
+            page: number | null;
+            /** Heading */
+            heading: string | null;
+            /** Before */
+            before: string;
+            /** Text */
+            text: string;
+            /** After */
+            after: string;
+        };
+        /** @enum {string} */
+        Stage: "embed" | "retrieve" | "generate" | "check";
+        /** StageDetail */
+        StageDetail: {
+            stage: components["schemas"]["Stage"];
+            /**
+             * Model
+             * @description Null for the steps that call no model.
+             */
+            model: string | null;
+            /** Tokensin */
+            tokensIn: number | null;
+            /** Tokensout */
+            tokensOut: number | null;
+            /** Costusd */
+            costUsd: number;
+        };
+        /**
+         * StageLatency
+         * @description Milliseconds spent in each step.
+         */
+        StageLatency: {
+            /** Embed */
+            embed: number;
+            /** Retrieve */
+            retrieve: number;
+            /** Generate */
+            generate: number;
+            /** Check */
+            check: number;
+        };
+        /**
+         * SyncStatus
+         * @description The latest sync of the help centre, since the API started.
+         */
+        SyncStatus: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "idle" | "running" | "done" | "failed";
+            /** Newpages */
+            newPages: number;
+            /** Failedpages */
+            failedPages: number;
+            /**
+             * Reason
+             * @description Why the sync failed.
+             */
+            reason: string | null;
+            source: components["schemas"]["HelpCentreSource"];
+        };
+        /** TraceDetail */
+        TraceDetail: {
+            /** Costusd */
+            costUsd: number;
+            latencyMs: components["schemas"]["StageLatency"];
+            /**
+             * Traceid
+             * Format: uuid
+             */
+            traceId: string;
+            /**
+             * Askedat
+             * Format: date-time
+             */
+            askedAt: string;
+            /** Question */
+            question: string;
+            channel: components["schemas"]["Channel"];
+            outcome: components["schemas"]["TraceOutcome"];
+            /** Stages */
+            stages: components["schemas"]["StageDetail"][];
+            /** Retrieved */
+            retrieved: components["schemas"]["RetrievedChunk"][];
+        };
+        /** @enum {string} */
+        TraceOutcome: "answered" | "unknown" | "error";
+        /** @enum {string} */
+        TracePeriod: "today" | "7d" | "30d";
+        /** TraceRecord */
+        TraceRecord: {
+            /** Costusd */
+            costUsd: number;
+            latencyMs: components["schemas"]["StageLatency"];
+            /**
+             * Traceid
+             * Format: uuid
+             */
+            traceId: string;
+            /**
+             * Askedat
+             * Format: date-time
+             */
+            askedAt: string;
+            /** Question */
+            question: string;
+            channel: components["schemas"]["Channel"];
+            outcome: components["schemas"]["TraceOutcome"];
+        };
+        /**
+         * TraceStats
+         * @description Every channel but eval. Percentiles are the nearest rank, over questions that got a
+         *     reply.
+         */
+        TraceStats: {
+            /** Questions */
+            questions: number;
+            /** P50Ms */
+            p50Ms: number | null;
+            /** P95Ms */
+            p95Ms: number | null;
+            /** Averagecostusd */
+            averageCostUsd: number | null;
+            /** Totalcostusd */
+            totalCostUsd: number;
+            /**
+             * Bucket
+             * @enum {string}
+             */
+            bucket: "hour" | "day";
+            /** Latency */
+            latency: components["schemas"]["LatencyBucket"][];
+        };
+        /** TraceSummary */
+        TraceSummary: {
+            /** Costusd */
+            costUsd: number;
+            latencyMs: components["schemas"]["StageLatency"];
+        };
+        /** UploadResult */
+        UploadResult: {
+            /**
+             * Documentid
+             * Format: uuid
+             */
+            documentId: string;
+            /**
+             * Status
+             * @description `ready` when the same text was already in the library.
+             * @enum {string}
+             */
+            status: "ready" | "processing";
+        };
+        /** ValidationError */
+        ValidationError: {
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
+            /** Input */
+            input?: unknown;
+            /** Context */
+            ctx?: Record<string, never>;
+        };
+        /** @enum {string} */
+        Verdict: "correct" | "partial" | "wrong";
+    };
+    responses: never;
+    parameters: never;
+    requestBodies: never;
+    headers: never;
+    pathItems: never;
 }
-
-export interface DocumentChunk {
-  chunkId: string;
-  page: number | null;
-  heading: string | null;
-  text: string;
-}
-
-/** News about one file passed to `uploadDocuments`, found by its position in that list. */
-export type UploadUpdate = { index: number } & (
-  | { state: "uploading"; /** 0 to 1. */ progress: number }
-  | { state: "done" }
-  | { state: "failed"; reason: string; retryable: boolean }
-);
-
-/** The help centre, read from its sitemap. */
-export interface HelpCentreSource {
-  sitemapUrl: string;
-  pagesFound: number;
-  /** ISO 8601. */
-  lastSyncedAt: string;
-}
-
-export interface SyncResult {
-  source: HelpCentreSource;
-  newPages: number;
-}
-
-export interface Question {
-  text: string;
-}
-
-export interface ExampleQuestion extends Question {
-  id: string;
-}
-
-/** What the Ask screen shows before a question has been asked. */
-export interface AskOverview {
-  organisation: string;
-  documents: DocumentSummary[];
-  exampleQuestions: ExampleQuestion[];
-}
-
-/** An exact piece of text from one chunk of one document. */
-export interface Passage {
-  chunkId: string;
-  documentId: string;
-  documentTitle: string;
-  /** PDF page number, or null for sources without pages. */
-  page: number | null;
-  /** Section heading, or null when the source has none. */
-  heading: string | null;
-  quote: string;
-  /** Character offsets of `quote` within the chunk text. */
-  startOffset: number;
-  endOffset: number;
-}
-
-export interface Citation extends Passage {
-  /** The number shown in the answer. */
-  marker: number;
-}
-
-export interface Sentence {
-  text: string;
-  /** Markers of the citations that back this sentence. */
-  markers: number[];
-}
-
-/** The steps every question goes through, in order. */
-export type Stage = "embed" | "retrieve" | "generate" | "check";
-
-/** What one question cost and how long each stage took. */
-export interface TraceSummary {
-  costUsd: number;
-  latencyMs: Record<Stage, number>;
-}
-
-export interface Answer {
-  status: "answered";
-  question: Question;
-  sentences: Sentence[];
-  citations: Citation[];
-  trace: TraceSummary;
-}
-
-/** The "I don't know" result. */
-export interface Refusal {
-  status: "unknown";
-  question: Question;
-  /** Why the closest passages were not enough. */
-  reason: string;
-  closest: Passage[];
-  trace: TraceSummary;
-}
-
-export type AskResult = Answer | Refusal;
-
-/** A chunk with the text around it, for reading a quote in context. */
-export interface SourcePassage {
-  chunkId: string;
-  documentId: string;
-  documentTitle: string;
-  documentKind: DocumentKind;
-  source: string;
-  page: number | null;
-  heading: string | null;
-  before: string;
-  text: string;
-  after: string;
-}
-
-/** A chunk the search brought back for a question. */
-export interface RetrievedChunk {
-  /** 1 is the closest match. */
-  rank: number;
-  chunkId: string;
-  documentTitle: string;
-  page: number | null;
-  heading: string | null;
-  /** The answer quotes this chunk. */
-  cited: boolean;
-}
-
-export type QuestionType = "answerable" | "unanswerable";
-
-/** The judge's view of an answer. */
-export type Verdict = "correct" | "partial" | "wrong";
-
-/** A share of something, kept as counts so a screen can say "13 of 14". */
-export interface Share {
-  hits: number;
-  of: number;
-}
-
-export interface EvalScores {
-  /** Answerable questions whose passage ranked in the top 5. */
-  recallAt5: Share;
-  /** Mean reciprocal rank over the answerable questions, 0 to 1. */
-  mrr: number;
-  /** Answerable questions the judge marked correct. */
-  answerAccuracy: Share;
-  /** Answers whose every quote was found word for word. */
-  citationMatch: Share;
-  /** "I don't know" replies given to unanswerable questions. */
-  refusalPrecision: Share;
-  /** Unanswerable questions that got "I don't know". */
-  refusalRecall: Share;
-}
-
-/** One pass over the fixed question set. */
-export interface EvalRun {
-  runId: string;
-  /** ISO 8601. */
-  startedAt: string;
-  /** Short git commit id. */
-  commit: string;
-  model: string;
-  /** What was different from the run before. */
-  change: string;
-  questionCount: number;
-  /** Answering and judging together. */
-  costUsd: number;
-  scores: EvalScores;
-}
-
-export interface EvalResult {
-  questionId: string;
-  question: string;
-  type: QuestionType;
-  /** Title of the document that answers it, or null when none does. */
-  expectedDocument: string | null;
-  /** Where the expected passage ranked, or null when it was not retrieved or there is none. */
-  rank: number | null;
-  /** True when the reply was "I don't know". */
-  refused: boolean;
-  /** Null when there is no answer to judge. */
-  verdict: Verdict | null;
-  /** Whether every quote was found word for word, or null when there was no answer. */
-  quotesVerified: boolean | null;
-  trace: TraceSummary;
-}
-
-export interface EvalRunDetail extends EvalRun {
-  results: EvalResult[];
-}
-
-export interface EvalQuestionDetail extends EvalResult {
-  expectedAnswer: string;
-  /** Null when the reply was "I don't know". */
-  actualAnswer: string | null;
-  quotes: { chunkId: string; documentTitle: string; quote: string; verified: boolean }[];
-  retrieved: (RetrievedChunk & { text: string; expected: boolean })[];
-  judgeReason: string;
-}
-
-export type Channel = "web" | "slack";
-
-export type TracePeriod = "today" | "7d" | "30d";
-
-/** One question as the Traces list shows it. */
-export interface TraceRecord extends TraceSummary {
-  traceId: string;
-  /** ISO 8601. */
-  askedAt: string;
-  question: string;
-  channel: Channel;
-  outcome: AskResult["status"];
-}
-
-/** Latency for one hour or one day. */
-export interface LatencyBucket {
-  /** ISO 8601 start of the hour or day. */
-  start: string;
-  questions: number;
-  /** Null when nothing was asked. */
-  p50Ms: number | null;
-  p95Ms: number | null;
-}
-
-/** Totals for one period. */
-export interface TraceStats {
-  questions: number;
-  p50Ms: number | null;
-  p95Ms: number | null;
-  averageCostUsd: number | null;
-  totalCostUsd: number;
-  bucket: "hour" | "day";
-  latency: LatencyBucket[];
-}
-
-export interface StageDetail {
-  stage: Stage;
-  /** Null for the stages that call no model. */
-  model: string | null;
-  tokensIn: number | null;
-  tokensOut: number | null;
-  costUsd: number;
-}
-
-export interface TraceDetail extends TraceRecord {
-  stages: StageDetail[];
-  retrieved: RetrievedChunk[];
-}
-
-export interface AnswerSettings {
-  /** Id of the model that writes answers, one of the offered models. */
-  model: string;
-  /** 0 to 1. If the best passage scores below this, the reply is "I don't know". */
-  confidenceThreshold: number;
-  /** How many passages the search hands to the model. */
-  topK: number;
-}
-
-export interface AnswerModel {
-  modelId: string;
-  name: string;
-  /** One line on what choosing it changes. */
-  note: string;
-}
-
-export interface AnswerSettingsOverview {
-  settings: AnswerSettings;
-  models: AnswerModel[];
-}
-
-export interface AccessGroup {
-  groupId: string;
-  name: string;
-}
-
-export interface Person {
-  personId: string;
-  name: string;
-  groupIds: string[];
-}
-
-export interface AccessDocument extends DocumentSummary {
-  /** The groups that can search it. */
-  groupIds: string[];
-}
-
-export interface AccessOverview {
-  groups: AccessGroup[];
-  people: Person[];
-  /** Only documents that have been read, since no others can be searched. */
-  documents: AccessDocument[];
-}
-
-/** A key the server needs. Only whether it is set ever reaches the browser. */
-export interface ServiceKey {
-  /** Name of the environment variable. */
-  variable: string;
-  service: string;
-  isSet: boolean;
-}
-
-export interface Connections {
-  slack: { connected: boolean };
-  keys: ServiceKey[];
-}
-
-export interface ApiClient {
-  getAskOverview(): Promise<AskOverview>;
-  ask(question: string): Promise<AskResult>;
-  getSourcePassage(chunkId: string): Promise<SourcePassage>;
-  listDocuments(): Promise<LibraryDocument[]>;
-  /** The opening chunks of one document, in reading order. */
-  getFirstChunks(documentId: string): Promise<DocumentChunk[]>;
-  uploadDocuments(files: File[], onUpdate: (update: UploadUpdate) => void): Promise<void>;
-  getSource(): Promise<HelpCentreSource>;
-  syncSource(): Promise<SyncResult>;
-  /** Newest first. */
-  listEvalRuns(): Promise<EvalRun[]>;
-  getEvalRun(runId: string): Promise<EvalRunDetail>;
-  getEvalQuestion(runId: string, questionId: string): Promise<EvalQuestionDetail>;
-  getTraceSummary(period: TracePeriod): Promise<TraceStats>;
-  /** Newest first. */
-  listTraces(period: TracePeriod): Promise<TraceRecord[]>;
-  getTrace(traceId: string): Promise<TraceDetail>;
-  getAnswerSettings(): Promise<AnswerSettingsOverview>;
-  /** Resolves with the settings as stored. */
-  saveAnswerSettings(settings: AnswerSettings): Promise<AnswerSettings>;
-  getAccess(): Promise<AccessOverview>;
-  /** Ids of the documents a search by this person can return. */
-  getSearchableDocuments(personId: string): Promise<string[]>;
-  getConnections(): Promise<Connections>;
+export type AccessDocument = components['schemas']['AccessDocument'];
+export type AccessGroup = components['schemas']['AccessGroup'];
+export type AccessOverview = components['schemas']['AccessOverview'];
+export type Answer = components['schemas']['Answer'];
+export type AnswerModel = components['schemas']['AnswerModel'];
+export type AnswerSettings = components['schemas']['AnswerSettings'];
+export type AnswerSettingsOverview = components['schemas']['AnswerSettingsOverview'];
+export type ApiError = components['schemas']['ApiError'];
+export type AskOverview = components['schemas']['AskOverview'];
+export type AskRequest = components['schemas']['AskRequest'];
+export type AskResult = components['schemas']['AskResult'];
+export type BodyUploadDocuments = components['schemas']['Body_uploadDocuments'];
+export type Channel = components['schemas']['Channel'];
+export type Citation = components['schemas']['Citation'];
+export type Connections = components['schemas']['Connections'];
+export type DocumentChunk = components['schemas']['DocumentChunk'];
+export type DocumentKind = components['schemas']['DocumentKind'];
+export type DocumentStatus = components['schemas']['DocumentStatus'];
+export type DocumentSummary = components['schemas']['DocumentSummary'];
+export type EvalQuestionDetail = components['schemas']['EvalQuestionDetail'];
+export type EvalQuote = components['schemas']['EvalQuote'];
+export type EvalResult = components['schemas']['EvalResult'];
+export type EvalRetrievedChunk = components['schemas']['EvalRetrievedChunk'];
+export type EvalRun = components['schemas']['EvalRun'];
+export type EvalRunDetail = components['schemas']['EvalRunDetail'];
+export type EvalScores = components['schemas']['EvalScores'];
+export type ExampleQuestion = components['schemas']['ExampleQuestion'];
+export type Extent = components['schemas']['Extent'];
+export type FailedStatus = components['schemas']['FailedStatus'];
+export type HttpValidationError = components['schemas']['HTTPValidationError'];
+export type Health = components['schemas']['Health'];
+export type HelpCentreSource = components['schemas']['HelpCentreSource'];
+export type LatencyBucket = components['schemas']['LatencyBucket'];
+export type LibraryDocument = components['schemas']['LibraryDocument'];
+export type Passage = components['schemas']['Passage'];
+export type Person = components['schemas']['Person'];
+export type ProcessingStatus = components['schemas']['ProcessingStatus'];
+export type Question = components['schemas']['Question'];
+export type QuestionType = components['schemas']['QuestionType'];
+export type ReadyStatus = components['schemas']['ReadyStatus'];
+export type Refusal = components['schemas']['Refusal'];
+export type RetrievedChunk = components['schemas']['RetrievedChunk'];
+export type Sentence = components['schemas']['Sentence'];
+export type ServiceKey = components['schemas']['ServiceKey'];
+export type Share = components['schemas']['Share'];
+export type SlackConnection = components['schemas']['SlackConnection'];
+export type SourcePassage = components['schemas']['SourcePassage'];
+export type Stage = components['schemas']['Stage'];
+export type StageDetail = components['schemas']['StageDetail'];
+export type StageLatency = components['schemas']['StageLatency'];
+export type SyncStatus = components['schemas']['SyncStatus'];
+export type TraceDetail = components['schemas']['TraceDetail'];
+export type TraceOutcome = components['schemas']['TraceOutcome'];
+export type TracePeriod = components['schemas']['TracePeriod'];
+export type TraceRecord = components['schemas']['TraceRecord'];
+export type TraceStats = components['schemas']['TraceStats'];
+export type TraceSummary = components['schemas']['TraceSummary'];
+export type UploadResult = components['schemas']['UploadResult'];
+export type ValidationError = components['schemas']['ValidationError'];
+export type Verdict = components['schemas']['Verdict'];
+export type $defs = Record<string, never>;
+export interface operations {
+    ask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getSourcePassage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chunk_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourcePassage"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listTraces: {
+        parameters: {
+            query?: {
+                period?: components["schemas"]["TracePeriod"] | null;
+                /** @description Leave out for every channel but eval. */
+                channel?: components["schemas"]["Channel"] | null;
+                limit?: number;
+                /** @description IANA time zone that days and hours are counted in. */
+                tz?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TraceRecord"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getTraceSummary: {
+        parameters: {
+            query: {
+                period: "today" | "7d" | "30d";
+                /** @description IANA time zone that days and hours are counted in. */
+                tz?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TraceStats"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getTrace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TraceDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getAskOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskOverview"];
+                };
+            };
+        };
+    };
+    listDocuments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryDocument"][];
+                };
+            };
+        };
+    };
+    uploadDocuments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_uploadDocuments"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getFirstChunks: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentChunk"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HelpCentreSource"];
+                };
+            };
+        };
+    };
+    getSyncStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncStatus"];
+                };
+            };
+        };
+    };
+    syncSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncStatus"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listEvalRuns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvalRun"][];
+                };
+            };
+        };
+    };
+    getEvalRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvalRunDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getEvalQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvalQuestionDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getAnswerSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnswerSettingsOverview"];
+                };
+            };
+        };
+    };
+    saveAnswerSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswerSettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnswerSettings"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getConnections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Connections"];
+                };
+            };
+        };
+    };
+    getAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessOverview"];
+                };
+            };
+        };
+    };
+    getSearchableDocuments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                person_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    health_health_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Health"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
 }

@@ -7,6 +7,7 @@ import { KINDS } from "@/components/documents/kind";
 import {
   getAccess,
   getSearchableDocuments,
+  usingSampleData,
   type AccessDocument,
   type AccessGroup,
   type AccessOverview,
@@ -34,7 +35,9 @@ export function Access() {
         Access
       </h2>
       <p className="mt-1 max-w-prose text-ui text-ink-muted">
-        A preview, not yet enforced. The filter runs inside the database query, so a hidden document is never retrieved.
+        {usingSampleData
+          ? "A preview, not yet enforced. The filter runs inside the database query, so a hidden document is never retrieved."
+          : "Not enforced yet: everyone can search every document. These groups are placeholders."}
       </p>
       {data ? (
         <>

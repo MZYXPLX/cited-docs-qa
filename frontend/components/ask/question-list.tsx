@@ -7,6 +7,7 @@ interface Props {
 }
 
 export function QuestionList({ title, questions, onPick }: Props) {
+  if (questions.length === 0) return null;
   return (
     <section aria-label={title}>
       <h2 className="text-ui font-semibold">{title}</h2>

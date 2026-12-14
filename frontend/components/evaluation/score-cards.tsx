@@ -62,7 +62,7 @@ export function ScoreCards({ run, previous }: { run: EvalRun; previous: EvalRun 
         Run of {date(run.startedAt)}.{" "}
         {previous
           ? `Changes are since the run of ${date(previous.startedAt)}.`
-          : "This is the first run, so there is nothing to compare."}
+          : "There is no earlier run like it to compare with."}
       </p>
       <StatGrid className="mt-3 @md:grid-cols-2 @3xl:grid-cols-3">
         {METRICS.map((metric) => {

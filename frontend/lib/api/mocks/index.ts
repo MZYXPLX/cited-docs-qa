@@ -1,4 +1,5 @@
-import type { ApiClient, Refusal } from "../types";
+import type { ApiClient } from "../client";
+import type { Refusal } from "../types";
 import { chunks, findChunk, findDocument, organisation, quoteFrom } from "./documents";
 import { evalQuestion, evalRun, evalRuns } from "./evals";
 import { currentSource, listRecords, openingChunks, sync, uploadOne } from "./library";

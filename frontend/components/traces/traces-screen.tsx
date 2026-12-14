@@ -115,7 +115,7 @@ export function TracesScreen() {
                   value={stats.questions.toLocaleString("en-GB")}
                   className="col-span-2 @3xl:col-span-1"
                 >
-                  <dd className="mt-2 text-ui text-ink-muted">Asked on the web and in Slack.</dd>
+                  <dd className="mt-2 text-ui text-ink-muted">Evaluation runs are not counted.</dd>
                 </Stat>
               </StatGrid>
             </section>

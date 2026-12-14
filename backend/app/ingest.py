@@ -1,7 +1,9 @@
 """Store a loaded document: chunk it, embed it and replace what was there before."""
 
 import logging
-from collections.abc import Iterator
+import threading
+import uuid
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -13,14 +15,21 @@ from sqlalchemy.orm import Session
 from app import corpus
 from app.chunking import CHUNKER_VERSION, ChunkSpan, chunk_document
 from app.config import Settings
+from app.crawl import PageFailure, PoliteClient, crawl_sitemap
 from app.embeddings import Embedder
 from app.loaders import SUPPORTED_EXTENSIONS, load_bytes
 from app.loaders.base import LoadedDocument, LoaderError
+from app.loaders.html import load_html
 from app.models import Chunk, Document
 
 logger = logging.getLogger(__name__)
 
 Status = Literal["added", "updated", "unchanged", "failed"]
+
+# The API indexes uploads and syncs on worker threads. One at a time, so that two reads of the
+# same document cannot both write its passages.
+_INDEXING = threading.Lock()
+_LISTING = threading.Lock()
 
 
 @dataclass(frozen=True)
@@ -33,10 +42,19 @@ class Outcome:
 
 
 class Ingestor:
-    def __init__(self, engine: Engine, embedder: Embedder, settings: Settings) -> None:
+    def __init__(
+        self,
+        engine: Engine,
+        embedder: Embedder,
+        settings: Settings,
+        describe: Callable[[Exception], str] | None = None,
+    ) -> None:
+        """`describe` words the reason stored on a document whose indexing failed. Without it
+        the error's own text is stored."""
         self._engine = engine
         self._embedder = embedder
         self._settings = settings
+        self._describe = describe or (lambda error: str(error) or type(error).__name__)
 
     @property
     def index_signature(self) -> str:
@@ -52,42 +70,64 @@ class Ingestor:
         A failure is recorded on the document and does not raise. Passages from the last good
         read stay searchable until a new read succeeds.
         """
-        with Session(self._engine) as session:
+        with _INDEXING, Session(self._engine) as session:
             document = self._find(session, loaded.source)
-            if (
-                document is not None
-                and document.status == "ready"
-                and document.content_hash == loaded.content_hash
-                and document.index_signature == self.index_signature
-            ):
+            if document is not None and self._is_current(document, loaded):
                 document.synced_at = datetime.now(UTC)
                 session.commit()
                 return Outcome(loaded.source, "unchanged")
 
-            is_new = document is None
-            if document is None:
-                document = Document(
-                    source=loaded.source,
-                    title=loaded.title,
-                    kind=loaded.kind,
-                    size_bytes=loaded.size_bytes,
-                )
-                session.add(document)
-            document.status = "processing"
-            document.status_reason = None
-            session.commit()
+            # A document that has no passages yet has never been read, even if it was listed.
+            is_new = document is None or document.content is None
+            document = self._mark_processing(session, document, loaded)
 
             try:
                 chunks, tokens = self._replace(session, document, loaded)
             except Exception as error:
                 session.rollback()
                 logger.debug("Could not index %s", loaded.source, exc_info=True)
-                reason = str(error) or type(error).__name__
-                document.status, document.status_reason = "failed", reason[:500]
+                reason = self._describe(error)[:500]
+                document.status, document.status_reason = "failed", reason
                 session.commit()
-                return Outcome(loaded.source, "failed", reason=reason[:500])
+                return Outcome(loaded.source, "failed", reason=reason)
 
             return Outcome(loaded.source, "added" if is_new else "updated", chunks, tokens)
+
+    def begin(self, loaded: LoadedDocument) -> tuple[uuid.UUID, bool]:
+        """List a document as being read, ahead of `ingest`, which may take a while.
+
+        Returns its id, and False when the same text is already indexed and nothing is to do.
+        """
+        with _LISTING, Session(self._engine) as session:
+            document = self._find(session, loaded.source)
+            if document is not None and self._is_current(document, loaded):
+                document.synced_at = datetime.now(UTC)
+                session.commit()
+                return document.id, False
+            return self._mark_processing(session, document, loaded).id, True
+
+    def _is_current(self, document: Document, loaded: LoadedDocument) -> bool:
+        return (
+            document.status == "ready"
+            and document.content_hash == loaded.content_hash
+            and document.index_signature == self.index_signature
+        )
+
+    def _mark_processing(
+        self, session: Session, document: Document | None, loaded: LoadedDocument
+    ) -> Document:
+        if document is None:
+            document = Document(
+                source=loaded.source,
+                title=loaded.title,
+                kind=loaded.kind,
+                size_bytes=loaded.size_bytes,
+            )
+            session.add(document)
+        document.status = "processing"
+        document.status_reason = None
+        session.commit()
+        return document
 
     def record_failure(
         self, *, source: str, title: str, kind: str, reason: str, url: str | None = None
@@ -151,6 +191,31 @@ class Ingestor:
         document.synced_at = datetime.now(UTC)
         session.commit()
         return len(spans), embedded.tokens
+
+
+def ingest_sitemap(
+    ingestor: Ingestor,
+    client: PoliteClient,
+    sitemap_url: str,
+    *,
+    max_pages: int,
+    prefix: str | None = None,
+) -> Iterator[Outcome]:
+    """Index the help-centre pages a sitemap lists."""
+    for page in crawl_sitemap(client, sitemap_url, max_pages=max_pages, prefix=prefix):
+        if isinstance(page, PageFailure):
+            yield ingestor.record_failure(
+                source=page.url, title=page.url, kind="help-page", reason=page.reason, url=page.url
+            )
+            continue
+        try:
+            loaded = load_html(page.content, source=page.url, fallback_title=page.url)
+        except LoaderError as error:
+            yield ingestor.record_failure(
+                source=page.url, title=page.url, kind="help-page", reason=str(error), url=page.url
+            )
+            continue
+        yield ingestor.ingest(replace(loaded, kind="help-page", url=page.url))
 
 
 def ingest_path(ingestor: Ingestor, target: Path) -> Iterator[Outcome]:

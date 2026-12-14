@@ -712,6 +712,8 @@ function summary(run: RunSpec): EvalRun {
     questionCount: results.length,
     costUsd: results.reduce((sum, result) => sum + result.trace.costUsd, judged * JUDGE_COST_USD),
     scores: score(results),
+    mode: "real",
+    subset: "full",
   };
 }
 

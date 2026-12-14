@@ -1,6 +1,8 @@
 // The one data layer. Screens import from here and nowhere deeper.
-import type { AnswerSettings, ApiClient, TracePeriod, UploadUpdate } from "./types";
+import type { ApiClient, UploadUpdate } from "./client";
+import type { AnswerSettings, TracePeriod } from "./types";
 
+export type * from "./client";
 export type * from "./types";
 
 /** True when NEXT_PUBLIC_USE_MOCKS=1 (see .env.development): all data is invented. */

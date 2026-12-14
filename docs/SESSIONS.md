@@ -2,6 +2,22 @@
 
 One entry per working session, newest first. Workers add theirs on their branch at the end of each session.
 
+## 14 Dec 2026: M3a screens on the real API, worker
+
+- **Did:** routes for everything the screens show (`api_library.py`, `api_evals.py`, `api_settings.py`, the trace summary in `api.py` and `stats.py`); migration `0004` (`answer_settings`); upload through the M1 ingest path with indexing in the background; help-centre sync as a background job (`sync.py`); CORS and an origin check (`main.py`); `frontend/lib/api/types.ts` generated from the OpenAPI schema (`npm run gen:api` and `check:api`, `make gen-api`, a CI step); `http.ts`; the client contract moved to `client.ts`; README and `.env.example`. New dependencies: `python-multipart`, `openapi-typescript`. Stage times are now rounded up, so a stage that ran never reads 0 ("not run").
+- **Screen changes, look kept:** `cli`, `eval` and `error` in Traces; a help centre with no address or no sync yet; an empty question list; the access note says nothing is enforced; eval scores are compared only between runs of the same mode and subset, and stand-in runs are labelled; a wider chart margin so "0.25 s" fits.
+- **Checked:** `ruff check`, `ruff format --check` and `pytest` (184 tests) pass with the database up; `check:api`, lint, typecheck and build pass. In the browser, with the fake embedder and answerer on a throwaway database: a cited answer and its source panel, "I don't know", an upload (one good file, one damaged PDF), traces and the trace panel, saving settings, the eval reports, and the messages shown while the API is down. Servers stopped; throwaway database dropped; Postgres stopped.
+- **Not checked:** real Claude or Voyage calls; a sync against a real help centre (mocked transport only); CI, including the new uv step in the front-end job; `make gen-api` (no `make` here). With the database stopped, the tests that need it error, as before.
+- **Stopped at:** branch `m3-connect`, not committed. Next step: PM review.
+- **For the PM, choices to review:**
+  - Eval runs are read from `evals/reports/*.json`. The Docker image has no `evals/`, so there it lists no runs and offers example questions only from `EXAMPLE_QUESTIONS`.
+  - Saved settings apply to the web page and `cited ask`, not to eval runs.
+  - An upload replaces an earlier upload of the same name, not a file ingested from the command line.
+  - The origin check stops other web pages from making changes. It is not sign-in.
+  - Trace days and hours are counted in the reader's time zone; the list asks for 1000 at most.
+  - Sync progress is held in memory, so it assumes one API process.
+- **Left:** "Open document" in the source panel still does nothing (documents are not served yet). Access groups are placeholders until M4.
+
 ## 14 Dec 2026: M2 cited answers, "I don't know", tracing and evals, worker
 
 - **Did:** the answer pipeline (`app/answer.py`, `answerer.py`, `claude.py`, `citations.py`, `pricing.py`); migration `0003` (`traces`); `POST /ask`, `GET /passages/{chunk_id}`, `GET /traces` and `/traces/{id}` with models named after the front-end types; `cited ask` and `cited eval`; a fake answerer and judge; 56 questions in `evals/questions.yaml` (43 answerable, 13 not, 16 in the smoke set); `make eval`; a CI step for the smoke set with stand-ins; README. New dependencies: `anthropic`, `pyyaml`. M1 code changed: `search.py` (embed and retrieve split, so each is timed), `ingest.py` (takes over the CLI's folder reading as `ingest_path`), `cli.py`, `config.py`, `models.py`, `migrations/env.py`, two test files.

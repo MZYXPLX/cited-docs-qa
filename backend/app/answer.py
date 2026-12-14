@@ -5,12 +5,12 @@ model draft an answer and keep only what its quotes really back.
 """
 
 import logging
+import math
 import time
 import uuid
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from typing import get_args
 
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
@@ -22,6 +22,7 @@ from app.embeddings import Embedder, get_embedder
 from app.models import Trace
 from app.pricing import Usage, cost_usd
 from app.schemas import (
+    STAGES,
     Answer,
     Channel,
     Citation,
@@ -53,14 +54,24 @@ class UnknownModel(ValueError):
     pass
 
 
+@dataclass(frozen=True)
+class Tuning:
+    """The answering choices in force for one question (see the Settings screen)."""
+
+    model: str
+    threshold: float  # "I don't know" below this cosine similarity
+    top_k: int  # passages the model reads
+
+
 @dataclass
 class _Run:
     """What is measured while one question is answered."""
 
     question: str
     channel: Channel
-    ms: dict[Stage, float] = field(default_factory=lambda: dict.fromkeys(get_args(Stage), 0.0))
-    cost: dict[Stage, float] = field(default_factory=lambda: dict.fromkeys(get_args(Stage), 0.0))
+    top_k: int
+    ms: dict[Stage, float] = field(default_factory=lambda: dict.fromkeys(STAGES, 0.0))
+    cost: dict[Stage, float] = field(default_factory=lambda: dict.fromkeys(STAGES, 0.0))
     embed_tokens: int = 0
     model: str | None = None
     usage: Usage = Usage()
@@ -77,10 +88,14 @@ class _Run:
         finally:
             self.ms[stage] += (time.perf_counter() - started) * 1000
 
+    def milliseconds(self) -> dict[Stage, int]:
+        """Whole milliseconds, rounded up: 0 is kept for a stage that did not run."""
+        return {stage: math.ceil(ms) for stage, ms in self.ms.items()}
+
     def summary(self) -> TraceSummary:
         return TraceSummary(
             cost_usd=sum(self.cost.values()),
-            latency_ms=StageLatency(**{stage: round(ms) for stage, ms in self.ms.items()}),
+            latency_ms=StageLatency(**self.milliseconds()),
         )
 
 
@@ -106,19 +121,35 @@ class AnswerPipeline:
         self.answerer = answerer
         self.settings = settings
 
+    def default_tuning(self) -> Tuning:
+        """What the configuration says, for when nothing has been saved."""
+        settings = self.settings
+        return Tuning(
+            settings.answer_model,
+            settings.threshold_for(self.embedder.model),
+            settings.search_top_k,
+        )
+
     def ask(
-        self, question: str, *, channel: Channel, model: str | None = None, depth: int = 0
+        self,
+        question: str,
+        *,
+        channel: Channel,
+        model: str | None = None,
+        depth: int = 0,
+        tuning: Tuning | None = None,
     ) -> Outcome:
         """`depth` retrieves further than the model reads, to see where a passage ranked."""
         settings = self.settings
-        model = model or settings.answer_model
+        tuning = tuning or self.default_tuning()
+        model = model or tuning.model
         if model not in {settings.answer_model, *settings.answer_models}:
             offered = ", ".join(settings.answer_models)
             raise UnknownModel(f"Unknown model '{model}'. Choose one of: {offered}.")
 
-        run = _Run(question=question.strip(), channel=channel)
+        run = _Run(question=question.strip(), channel=channel, top_k=tuning.top_k)
         try:
-            result = self._reply(run, model, max(depth, settings.search_top_k))
+            result = self._reply(run, model, tuning, max(depth, tuning.top_k))
         except Exception:
             # A question that failed is traced too: it may already have cost something.
             try:
@@ -137,7 +168,7 @@ class AnswerPipeline:
             run.quotes,
         )
 
-    def _reply(self, run: _Run, model: str, depth: int) -> Answer | Refusal:
+    def _reply(self, run: _Run, model: str, tuning: Tuning, depth: int) -> Answer | Refusal:
         settings = self.settings
         with run.timed("embed"):
             embedded = self.embedder.embed_query(run.question)
@@ -160,11 +191,10 @@ class AnswerPipeline:
 
         if not found.hits:
             return self._unknown(run, NOTHING_FOUND)
-        threshold = settings.threshold_for(self.embedder.model)
-        if found.best_similarity is None or found.best_similarity < threshold:
+        if found.best_similarity is None or found.best_similarity < tuning.threshold:
             return self._unknown(run, TOO_FAR)
 
-        passages = found.hits[: settings.search_top_k]
+        passages = found.hits[: tuning.top_k]
         with run.timed("generate"):
             draft = self.answerer.answer(run.question, passages, model=model)
         run.model, run.usage, run.draft_status = draft.model, draft.usage, draft.status
@@ -219,7 +249,7 @@ class AnswerPipeline:
 
     def _record(self, run: _Run, outcome: str) -> uuid.UUID:
         cited = {q.chunk_id for q in run.quotes if q.verified} if outcome == "answered" else set()
-        read = run.hits[: self.settings.search_top_k]
+        read = run.hits[: run.top_k]
         trace = Trace(
             question=run.question,
             channel=run.channel,
@@ -232,7 +262,7 @@ class AnswerPipeline:
             cache_write_tokens=run.usage.cache_write_tokens,
             cache_read_tokens=run.usage.cache_read_tokens,
             retrieved_chunks=_retrieved(read, cited),
-            **{f"{stage}_ms": ms for stage, ms in run.ms.items()},
+            **{f"{stage}_ms": ms for stage, ms in run.milliseconds().items()},
             **{f"{stage}_cost_usd": cost for stage, cost in run.cost.items()},
         )
         with Session(self.engine) as session:

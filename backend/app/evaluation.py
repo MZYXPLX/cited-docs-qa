@@ -32,7 +32,7 @@ from app.ingest import Ingestor, ingest_path
 from app.judge import Case, ClaudeJudge, FakeJudge, Judge, Verdict
 from app.models import Chunk, Document
 from app.pricing import cost_usd
-from app.schemas import ApiModel, QuestionText, TraceSummary
+from app.schemas import ApiModel, QuestionText, Share, TraceSummary
 from app.search import Hit
 
 logger = logging.getLogger(__name__)
@@ -100,11 +100,6 @@ def load_questions(path: Path = QUESTIONS, subset: Subset = "full") -> list[Item
 
 
 # The report. The fields the front end's Evaluation screen reads keep its names.
-
-
-class Share(ApiModel):
-    hits: int
-    of: int
 
 
 class Scores(ApiModel):

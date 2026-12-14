@@ -39,8 +39,8 @@ export function HelpCentre({ onSynced }: { onSynced: () => void }) {
       <div className="mt-2 flex flex-1 flex-col justify-between gap-3 rounded-md border border-line bg-surface p-4">
         <dl className="font-mono text-meta">
           <dt className="sr-only">Sitemap address</dt>
-          <dd className="break-all">{source?.sitemapUrl ?? "Loading"}</dd>
-          {source && (
+          <dd className="break-all">{source ? (source.sitemapUrl ?? "Not set up on the server.") : "Loading"}</dd>
+          {source?.sitemapUrl && (
             <div className="mt-1 flex flex-wrap gap-x-4 text-ink-muted">
               <div>
                 <dt className="sr-only">Pages in the sitemap</dt>
@@ -48,7 +48,7 @@ export function HelpCentre({ onSynced }: { onSynced: () => void }) {
               </div>
               <div className="flex gap-1.5">
                 <dt>synced</dt>
-                <dd>{dateTime(source.lastSyncedAt)}</dd>
+                <dd>{source.lastSyncedAt ? dateTime(source.lastSyncedAt) : "never"}</dd>
               </div>
             </div>
           )}
@@ -65,7 +65,8 @@ export function HelpCentre({ onSynced }: { onSynced: () => void }) {
             type="button"
             onClick={sync}
             aria-disabled={syncing}
-            className="inline-flex h-9 items-center gap-2 rounded-md border border-line-strong px-3 text-ui font-medium hover:bg-accent-wash aria-disabled:cursor-default aria-disabled:text-ink-muted aria-disabled:hover:bg-transparent"
+            disabled={source !== null && !source.sitemapUrl}
+            className="inline-flex h-9 items-center gap-2 rounded-md border border-line-strong px-3 text-ui font-medium hover:bg-accent-wash aria-disabled:cursor-default aria-disabled:text-ink-muted aria-disabled:hover:bg-transparent disabled:cursor-default disabled:text-ink-muted disabled:hover:bg-transparent"
           >
             <RefreshCw aria-hidden className={`size-4 ${syncing ? "animate-spin" : ""}`} strokeWidth={1.75} />
             {syncing ? "Syncing" : "Sync now"}
