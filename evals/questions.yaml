@@ -1,0 +1,446 @@
+# The fixed question set the assistant is scored on (rule 5 in CLAUDE.md).
+#
+# answerable:   the corpus answers it. `document` is the `file` of that page in
+#               evals/corpus/sources.toml, `snippet` is the passage that answers it, word for
+#               word (only white space may differ), and `answer` is what a good reply says.
+# unanswerable: close to what the corpus covers, but not answered by it. The right reply is
+#               "I don't know". `note` says what comes near and why it is not enough.
+# smoke:        the small set that CI runs.
+#
+# Keep the questions fixed, so that runs can be compared. Add new ones at the end of a group.
+# Check the set after an edit with `uv run cited eval --fake`: it warns about any snippet that
+# no passage holds.
+
+questions:
+  # HSE: manual handling
+
+  - id: mh-definition
+    type: answerable
+    question: What does manual handling mean?
+    document: files/hse/manual-handling-at-work.pdf
+    snippet: "Manual handling means transporting or supporting a load by hand or bodily force."
+    answer: >-
+      Transporting or supporting a load by hand or bodily force, including lifting, lowering,
+      pushing, pulling, moving or carrying it.
+    smoke: true
+
+  - id: mh-hierarchy
+    type: answerable
+    question: What must an employer do about hazardous manual handling under the regulations?
+    document: files/hse/manual-handling-at-work.pdf
+    snippet: "reduce the risk of injury to workers from hazardous manual handling to as low as reasonably practicable."
+    answer: >-
+      Avoid it so far as reasonably practicable, assess the risk of what cannot be avoided, and
+      reduce that risk to as low as reasonably practicable.
+
+  - id: mh-seated
+    type: answerable
+    question: What are the guideline weights for lifting while sitting down?
+    document: files/hse/manual-handling-at-work.pdf
+    snippet: "The filter values for handling operations carried out while seated, as shown in Figure 3, are Men: 5 kg and Women: 3 kg."
+    answer: 5 kg for men and 3 kg for women, for two-handed lifting within the marked zone.
+
+  - id: mh-training
+    type: answerable
+    question: Is manual handling training enough on its own to keep staff safe?
+    document: files/hse/manual-handling-at-work.pdf
+    snippet: "Providing information and training alone will not ensure safe manual handling."
+    answer: >-
+      No. The work should first be designed to be as safe as reasonably practicable; training
+      only helps manage the risk that is left.
+
+  # HSE: display screen equipment
+
+  - id: dse-user
+    type: answerable
+    question: Who counts as a display screen equipment user?
+    document: files/hse/display-screen-equipment.pdf
+    snippet: "These Regulations only apply to employers whose workers regularly use DSE as a significant part of their normal work (daily, for continuous periods of an hour or more)."
+    answer: >-
+      A worker who regularly uses display screen equipment as a significant part of their normal
+      work, daily and for continuous periods of an hour or more.
+
+  - id: dse-glasses
+    type: answerable
+    question: Who pays for glasses that are needed for screen work?
+    document: files/hse/display-screen-equipment.pdf
+    snippet: "If the test shows that the user needs glasses specifically for DSE work, you must pay for a basic pair of frames and lenses."
+    answer: >-
+      The employer pays for a basic pair of frames and lenses when the eye test shows that
+      glasses are needed specifically for screen work.
+    smoke: true
+
+  - id: dse-breaks
+    type: answerable
+    question: Does the law say how often screen users must take breaks?
+    document: files/hse/display-screen-equipment.pdf
+    snippet: "Timing and length of changes in activity or breaks for DSE use is not set down in law"
+    answer: No. The law sets no timing or length; arrangements depend on the situation.
+
+  - id: dse-screen-height
+    type: answerable
+    question: How high should a computer screen be compared with my eyes?
+    document: files/hse/display-screen-equipment.pdf
+    snippet: "the user’s eyes should be the same height as the top of the screen."
+    answer: The top of the screen should be level with the user's eyes.
+
+  # HSE: workplace transport
+
+  - id: wt-reversing
+    type: answerable
+    question: What share of deaths involving vehicles at work are caused by reversing?
+    document: files/hse/workplace-transport-safety.pdf
+    snippet: "Around a quarter of all deaths involving vehicles at work occur as a result of reversing."
+    answer: Around a quarter.
+    smoke: true
+
+  - id: wt-areas
+    type: answerable
+    question: Which three areas should a workplace transport risk assessment cover?
+    document: files/hse/workplace-transport-safety.pdf
+    snippet: "safe site (design and activity); - safe vehicle; - safe driver."
+    answer: A safe site (its design and activity), a safe vehicle and a safe driver.
+
+  - id: wt-banksmen
+    type: answerable
+    question: What has to be in place when banksmen guide reversing vehicles?
+    document: files/hse/workplace-transport-safety.pdf
+    snippet: "only trained banksmen are used;"
+    answer: >-
+      Only trained banksmen are used, drivers can see them clearly at all times, a clear and
+      recognised system is used, and they stand in a safe position throughout.
+
+  - id: wt-stuck-load
+    type: answerable
+    question: What should we do if a load sticks while a lorry is tipping?
+    document: files/hse/workplace-transport-safety.pdf
+    snippet: "the vehicle should not be driven to free the load"
+    answer: >-
+      Do not drive the vehicle to free it: lower the body and raise it again. Drivers should not
+      climb onto the raised section. A vibratory discharge system can help.
+
+  # GOV.UK: holiday
+
+  - id: holiday-entitlement
+    type: answerable
+    question: How much paid holiday a year are most workers legally entitled to?
+    document: files/govuk/holiday-entitlement.html
+    snippet: "Almost all people classed as workers are legally entitled to 5.6 weeks’ paid holiday a year"
+    answer: 5.6 weeks of paid holiday a year.
+    smoke: true
+
+  - id: holiday-part-time
+    type: answerable
+    question: What is the least holiday someone working 3 days a week must get?
+    document: files/govuk/holiday-entitlement.html
+    snippet: "if they work 3 days a week, they must get at least 16.8 days’ leave a year"
+    answer: At least 16.8 days a year.
+
+  - id: holiday-bank-holidays
+    type: answerable
+    question: Do bank holidays have to be given as paid leave?
+    document: files/govuk/holiday-entitlement.html
+    snippet: "Bank or public holidays do not have to be given as paid leave."
+    answer: No. An employer can choose to count them as part of statutory annual leave.
+
+  - id: holiday-notice
+    type: answerable
+    question: How much notice should I give before taking annual leave?
+    document: files/govuk/holiday-booking-time-off.html
+    snippet: "at least twice as long as the amount of leave a worker wants to take, plus 1 day."
+    answer: >-
+      Generally at least twice as long as the leave wanted, plus 1 day, unless the contract says
+      something different.
+    smoke: true
+
+  - id: holiday-final-pay
+    type: answerable
+    question: >-
+      If I have taken more holiday than I was due when I leave, can it come out of my final pay?
+    document: files/govuk/holiday-leaving-a-job.html
+    snippet: "their employer must not take money from their final pay unless it’s been agreed beforehand in writing."
+    answer: Only if that was agreed beforehand in writing.
+
+  - id: holiday-records
+    type: answerable
+    question: How long must employers keep records of annual leave and holiday pay?
+    document: files/govuk/holiday-pay.html
+    snippet: "for a minimum of 6 years from the date they were made."
+    answer: At least 6 years from the date the records were made.
+
+  - id: holiday-pay-irregular
+    type: answerable
+    question: How is a week's holiday pay worked out for someone with irregular hours?
+    document: files/govuk/holiday-pay.html
+    snippet: "A worker’s average pay from the previous 52 weeks (only counting weeks in which they were paid)"
+    answer: >-
+      As their average pay over the previous 52 weeks, counting only weeks in which they were
+      paid.
+
+  # GOV.UK: Statutory Sick Pay
+
+  - id: ssp-company-scheme
+    type: answerable
+    question: Can my company pay more sick pay than the statutory amount?
+    document: files/govuk/sick-pay.html
+    snippet: "You can get more if your company has a sick pay scheme (or ‘occupational scheme’)"
+    answer: >-
+      Yes, if it has a sick pay scheme; check the employment contract. It cannot pay less than
+      the statutory amount.
+
+  - id: ssp-low-earnings
+    type: answerable
+    question: >-
+      If 80% of my normal weekly earnings is less than the flat sick pay rate, what do I get?
+    document: files/govuk/sick-pay-what-you-get.html
+    snippet: "or 80% of your normal weekly earnings - whichever is lower."
+    answer: The lower figure, which is 80% of normal weekly earnings.
+    smoke: true
+
+  - id: ssp-fit-note
+    type: answerable
+    question: How long can I be off sick before I need a fit note?
+    document: files/govuk/sick-pay-eligibility.html
+    snippet: "You must give your employer a fit note if you’re off work for more than 7 days in a row (including non-working days)."
+    answer: >-
+      A fit note is needed when off for more than 7 days in a row, counting non-working days.
+    smoke: true
+
+  - id: ssp-telling-employer
+    type: answerable
+    question: >-
+      How quickly must I tell my employer I am too ill to work if they have not set a deadline?
+    document: files/govuk/sick-pay-eligibility.html
+    snippet: "before the deadline they set (or within 7 days if they have not set one)."
+    answer: Within 7 days.
+
+  - id: ssp-in-writing
+    type: answerable
+    question: Which form can I use if my employer wants my sick pay claim in writing?
+    document: files/govuk/sick-pay-how-to-claim.html
+    snippet: "If your employer needs something in writing, you can use form SC2."
+    answer: Form SC2.
+
+  # GOV.UK: rest breaks
+
+  - id: rest-break
+    type: answerable
+    question: What break am I entitled to if I work more than 6 hours in a day?
+    document: files/govuk/rest-breaks.html
+    snippet: "one uninterrupted 20 minute rest break during their working day, if they work more than 6 hours a day."
+    answer: One uninterrupted rest break of 20 minutes. It does not have to be paid.
+    smoke: true
+
+  - id: rest-weekly
+    type: answerable
+    question: How much weekly rest are workers entitled to?
+    document: files/govuk/rest-breaks.html
+    snippet: "an uninterrupted 48 hours without any work each fortnight"
+    answer: >-
+      Either an uninterrupted 24 hours without work each week, or an uninterrupted 48 hours each
+      fortnight.
+
+  - id: rest-smoking
+    type: answerable
+    question: Do I have a right to smoking breaks?
+    document: files/govuk/rest-breaks-taking-breaks.html
+    snippet: "they do not have the right to: - take smoking breaks"
+    answer: No, unless the employment contract says so.
+
+  # GOV.UK: drivers' hours
+
+  - id: drivers-gb-goods
+    type: answerable
+    question: Under GB domestic rules, how long can a goods vehicle driver drive in a day?
+    document: files/govuk/drivers-hours-gb-rules.html
+    snippet: "You must not drive for more than 10 hours in a day:"
+    answer: No more than 10 hours a day.
+
+  - id: drivers-gb-spreadover
+    type: answerable
+    question: What is the longest working day allowed for a bus driver under GB domestic rules?
+    document: files/govuk/drivers-hours-gb-rules.html
+    snippet: "You must not work more than 16 hours between the times of starting and finishing work"
+    answer: 16 hours from starting to finishing work, including time spent not driving.
+
+  - id: drivers-eu-fortnight
+    type: answerable
+    question: Under the assimilated rules, how many hours can I drive over two weeks?
+    document: files/govuk/drivers-hours-eu-rules.html
+    snippet: "90 hours in any 2 consecutive weeks"
+    answer: No more than 90 hours in any 2 consecutive weeks.
+    smoke: true
+
+  - id: drivers-eu-break
+    type: answerable
+    question: What break must a driver take after four and a half hours at the wheel?
+    document: files/govuk/drivers-hours-eu-rules.html
+    snippet: "a break or breaks totalling at least 45 minutes after no more than 4 hours 30 minutes driving"
+    answer: A break, or breaks, adding up to at least 45 minutes.
+
+  # GitLab: passwords and signing in
+
+  - id: password-length
+    type: answerable
+    question: What is the shortest password GitLab accepts by default?
+    document: files/gitlab/passwords.html
+    snippet: "Minimum password length: 8 characters."
+    answer: 8 characters.
+    smoke: true
+
+  - id: 2fa-recovery-file
+    type: answerable
+    question: What is the file of two-factor recovery codes called when I download it?
+    document: files/gitlab/two-factor-authentication.html
+    snippet: "the file is called gitlab-recovery-codes.txt."
+    answer: gitlab-recovery-codes.txt.
+
+  - id: 2fa-git-https
+    type: answerable
+    question: Can I use my password for Git over HTTPS once two-factor authentication is on?
+    document: files/gitlab/two-factor-authentication.html
+    snippet: "you cannot use your password to authenticate with Git over HTTPS or the GitLab API. You must use a personal access token instead."
+    answer: No. A personal access token has to be used instead of the password.
+    smoke: true
+
+  - id: 2fa-email-code
+    type: answerable
+    question: How long does an emailed sign-in verification code stay valid?
+    document: files/gitlab/two-factor-authentication.html
+    snippet: "The code remains valid for 60 minutes."
+    answer: 60 minutes.
+
+  # GitLab: SSH keys and access tokens
+
+  - id: ssh-preferred-key
+    type: answerable
+    question: Which type of SSH key does GitLab prefer?
+    document: files/gitlab/ssh-keys.html
+    snippet: "ED25519 (preferred) | More secure and performant than RSA keys."
+    answer: ED25519, which is more secure and faster than RSA.
+
+  - id: ssh-expiry-email
+    type: answerable
+    question: When does GitLab tell me that my SSH key is about to expire?
+    document: files/gitlab/ssh-keys.html
+    snippet: "At 01:00 AM UTC, seven days before expiration."
+    answer: >-
+      Seven days before it expires, at 01:00 UTC, and again on the expiry date at 02:00 UTC.
+
+  - id: pat-default-expiry
+    type: answerable
+    question: If I create a personal access token and give no expiry date, when does it expire?
+    document: files/gitlab/personal-access-tokens.html
+    snippet: "If you do not enter a date, the expiry date is set to 365 days from today."
+    answer: 365 days after it is created, by default.
+
+  - id: pat-push-scope
+    type: answerable
+    question: Which token scope do I need to push to a repository over HTTPS?
+    document: files/gitlab/personal-access-tokens.html
+    snippet: "To push, use a token with the write_repository scope."
+    answer: The write_repository scope (the api scope also allows it).
+
+  # GitLab: notifications, approvals and protected branches
+
+  - id: notification-mention
+    type: answerable
+    question: Which notification level only emails me when somebody mentions me?
+    document: files/gitlab/notifications.html
+    snippet: "On mention | Receive notifications when someone mentions you in a description or a comment."
+    answer: The "On mention" level.
+
+  - id: approvals-free
+    type: answerable
+    question: Can merge request approvals block a merge on GitLab Free?
+    document: files/gitlab/merge-request-approvals.html
+    snippet: "These approvals are optional and don’t prevent merging without approval."
+    answer: No. On GitLab Free approvals are optional and do not prevent merging.
+    smoke: true
+
+  - id: protected-default-branch
+    type: answerable
+    question: Is the default branch of a repository protected without any setting?
+    document: files/gitlab/protected-branches.html
+    snippet: "The default branch for your repository is protected by default."
+    answer: Yes, the default branch is protected by default.
+
+  - id: protected-unprotect
+    type: answerable
+    question: Who can unprotect a branch that has no unprotect access level set?
+    document: files/gitlab/protected-branches.html
+    snippet: "If a branch has no unprotect access level, users with the Maintainer or Owner role can unprotect the branch."
+    answer: >-
+      Users with the Maintainer or Owner role, or a custom role with the admin_protected_branch
+      permission.
+
+  # Unanswerable
+
+  - id: no-maternity-pay
+    type: unanswerable
+    question: How much is Statutory Maternity Pay each week?
+    note: The sick pay pages mention Statutory Maternity Pay but give no amount.
+    smoke: true
+
+  - id: no-agricultural-sick-pay
+    type: unanswerable
+    question: What is the weekly sick pay rate for agricultural workers?
+    note: The overview says agricultural workers have different rules, without giving them.
+
+  - id: no-working-week
+    type: unanswerable
+    question: What is the most hours a week an office employee can legally be made to work?
+    note: Rest breaks and drivers' limits are covered; the general weekly working limit is not.
+
+  - id: no-resignation-notice
+    type: unanswerable
+    question: How much notice do I have to give to resign?
+    note: There is a notice rule for booking leave, not for leaving a job.
+
+  - id: no-northern-ireland
+    type: unanswerable
+    question: What is the daily driving limit for a lorry driver in Northern Ireland?
+    note: The GB page says Northern Ireland has separate rules, without giving them.
+    smoke: true
+
+  - id: no-team-lift
+    type: unanswerable
+    question: What is the guideline weight for a load lifted by two people together?
+    note: Team handling is named as needing a fuller assessment, with no figure.
+
+  - id: no-office-temperature
+    type: unanswerable
+    question: What is the lowest temperature allowed in an office with computer screens?
+    note: The screen guidance covers workstations and lighting, not temperature.
+
+  - id: no-forklift-speed
+    type: unanswerable
+    question: What is the speed limit for forklift trucks in a warehouse?
+    note: The transport guidance says limits should suit the site but gives no figure.
+    smoke: true
+
+  - id: no-session-timeout
+    type: unanswerable
+    question: How long can I leave GitLab idle before it signs me out?
+    note: A 14-day cookie for recognising a device is described, not an idle time-out.
+
+  - id: no-admin-2fa-reset
+    type: unanswerable
+    question: How does an administrator turn off two-factor authentication for another user?
+    note: The page points to recovery options elsewhere and only covers disabling your own.
+
+  - id: no-premium-price
+    type: unanswerable
+    question: How much does GitLab Premium cost per user per month?
+    note: Pages say which tier a feature needs, never what a tier costs.
+    smoke: true
+
+  - id: no-merge-trains
+    type: unanswerable
+    question: How do I set up a merge train for my project?
+    note: Merge trains are mentioned in a notification table only.
+
+  - id: no-lockout-attempts
+    type: unanswerable
+    question: How many wrong passwords does it take to lock a GitLab account?
+    note: A locked account is mentioned, with no number of attempts.

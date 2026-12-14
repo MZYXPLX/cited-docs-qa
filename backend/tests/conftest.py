@@ -79,7 +79,7 @@ def shared_engine(database_url: URL) -> Iterator[Engine]:
 def engine(shared_engine: Engine) -> Engine:
     """The test database, emptied."""
     with shared_engine.begin() as connection:
-        connection.execute(text("TRUNCATE documents CASCADE"))
+        connection.execute(text("TRUNCATE documents, traces CASCADE"))
     return shared_engine
 
 

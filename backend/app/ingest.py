@@ -1,16 +1,20 @@
 """Store a loaded document: chunk it, embed it and replace what was there before."""
 
 import logging
-from dataclasses import dataclass
+from collections.abc import Iterator
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Literal
 
 from sqlalchemy import Engine, delete, select
 from sqlalchemy.orm import Session
 
+from app import corpus
 from app.chunking import CHUNKER_VERSION, ChunkSpan, chunk_document
 from app.config import Settings
 from app.embeddings import Embedder
+from app.loaders import SUPPORTED_EXTENSIONS, load_bytes
 from app.loaders.base import LoadedDocument, LoaderError
 from app.models import Chunk, Document
 
@@ -147,6 +151,51 @@ class Ingestor:
         document.synced_at = datetime.now(UTC)
         session.commit()
         return len(spans), embedded.tokens
+
+
+def ingest_path(ingestor: Ingestor, target: Path) -> Iterator[Outcome]:
+    """Index a file, a folder, or a corpus folder with a manifest."""
+    if target.is_dir() and (target / corpus.MANIFEST).exists():
+        for entry in corpus.read_manifest(target):
+            yield _file(
+                ingestor,
+                target / entry.file,
+                source=entry.url,
+                title=entry.title,
+                kind=entry.kind,
+                url=entry.url,
+                attribution=entry.attribution,
+            )
+    elif target.is_dir():
+        for path in sorted(target.rglob("*")):
+            hidden = any(part.startswith(".") for part in path.relative_to(target).parts)
+            if path.is_file() and path.suffix.lower() in SUPPORTED_EXTENSIONS and not hidden:
+                yield _file(ingestor, path)
+    elif target.is_file():
+        yield _file(ingestor, target)
+    else:
+        raise LoaderError(f"No such file or folder: {target}")
+
+
+def _file(ingestor: Ingestor, path: Path, *, source: str | None = None, **known: str) -> Outcome:
+    """`known` is what a manifest says about the file; it wins over what the file says."""
+    source = source or path.resolve().as_posix()
+    try:
+        loaded = load_bytes(path.read_bytes(), name=path.name, source=source)
+    except (LoaderError, OSError) as error:
+        missing = isinstance(error, FileNotFoundError)
+        return ingestor.record_failure(
+            source=source,
+            title=known.get("title", path.name),
+            kind=known.get("kind", _kind_of(path)),
+            reason="The file is missing. Run: uv run cited fetch" if missing else str(error),
+            url=known.get("url"),
+        )
+    return ingestor.ingest(replace(loaded, **known))
+
+
+def _kind_of(path: Path) -> str:
+    return {".pdf": "pdf", ".html": "html", ".htm": "html"}.get(path.suffix.lower(), "markdown")
 
 
 def _embedding_input(loaded: LoadedDocument, span: ChunkSpan) -> str:

@@ -1,4 +1,5 @@
-"""The `cited` command: ingest documents, search them, and fetch the sample corpus."""
+"""The `cited` command: ingest documents, search them, ask questions, run the eval and fetch the
+sample corpus."""
 
 import argparse
 import logging
@@ -13,16 +14,19 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import OperationalError, ProgrammingError
 from sqlalchemy.orm import Session
 
-from app import corpus
+from app import corpus, evaluation
+from app.answer import build_pipeline
+from app.claude import ClaudeError
 from app.config import Settings, get_settings
 from app.crawl import CrawlError, PageFailure, PoliteClient, crawl_sitemap
 from app.db import get_engine
 from app.embeddings import EmbeddingError, get_embedder
-from app.ingest import Ingestor, Outcome
-from app.loaders import SUPPORTED_EXTENSIONS, LoaderError, load_bytes
+from app.ingest import Ingestor, Outcome, ingest_path
+from app.loaders import LoaderError
 from app.loaders.html import load_html
 from app.models import Chunk, Document
-from app.search import hybrid_search
+from app.schemas import Answer, Passage
+from app.search import Hit, hybrid_search
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -41,6 +45,10 @@ def main(argv: list[str] | None = None) -> int:
             return _ingest(settings, args.target, args.max_pages, args.prefix)
         if args.command == "search":
             return _search(settings, args.question, args.k or settings.search_top_k)
+        if args.command == "ask":
+            return _ask(settings, args.question, args.model, args.fake)
+        if args.command == "eval":
+            return _eval(settings, args)
         return _stats()
     except ValidationError as error:
         fields = ", ".join(
@@ -53,7 +61,15 @@ def main(argv: list[str] | None = None) -> int:
         if "does not exist" in str(error.orig):
             return _fail("The database has no tables yet. Run: uv run alembic upgrade head")
         raise
-    except (CrawlError, EmbeddingError, LoaderError, ValueError, OSError) as error:
+    except (
+        ClaudeError,
+        CrawlError,
+        EmbeddingError,
+        LoaderError,
+        evaluation.EvalError,
+        ValueError,  # includes an unknown model
+        OSError,
+    ) as error:
         return _fail(str(error))
 
 
@@ -75,7 +91,28 @@ def _parser() -> argparse.ArgumentParser:
     search.add_argument("question")
     search.add_argument("-k", type=int, help="number of passages")
 
+    ask = commands.add_parser("ask", help="answer a question, with citations")
+    ask.add_argument("question")
+    ask.add_argument("--model", help="the answer model, if not the default")
+    ask.add_argument(
+        "--fake",
+        action="store_true",
+        help="use the stand-in embedder and answerer, which need no keys",
+    )
+
     commands.add_parser("stats", help="what is in the library")
+
+    run = commands.add_parser("eval", help="run the question set and write a report")
+    run.add_argument("--subset", choices=["full", "smoke"], default="full")
+    run.add_argument(
+        "--fake", action="store_true", help="stand-ins for every model: tests the harness only"
+    )
+    run.add_argument("--model", help="the answer model, if not the default")
+    run.add_argument("--threshold", type=float, help="try another 'I don't know' threshold, 0 to 1")
+    run.add_argument("--note", default="", help="what changed since the last run")
+    run.add_argument("--corpus", type=Path, default=corpus.DEFAULT_DIRECTORY)
+    run.add_argument("--questions", type=Path, default=evaluation.QUESTIONS)
+    run.add_argument("--reports", type=Path, default=evaluation.REPORTS)
 
     fetch = commands.add_parser("fetch", help="download and check the sample corpus")
     fetch.add_argument("--dir", type=Path, default=corpus.DEFAULT_DIRECTORY)
@@ -113,7 +150,7 @@ def _ingest(settings: Settings, target: str, max_pages: int | None, prefix: str 
             ingestor, settings, target, max_pages or settings.crawler_max_pages, prefix
         )
     else:
-        outcomes = _from_disk(ingestor, Path(target))
+        outcomes = ingest_path(ingestor, Path(target))
 
     counts: Counter[str] = Counter()
     tokens = 0
@@ -151,50 +188,6 @@ def _from_sitemap(
         yield ingestor.ingest(replace(loaded, kind="help-page", url=page.url))
 
 
-def _from_disk(ingestor: Ingestor, target: Path) -> Iterator[Outcome]:
-    if target.is_dir() and (target / corpus.MANIFEST).exists():
-        for entry in corpus.read_manifest(target):
-            yield _file(
-                ingestor,
-                target / entry.file,
-                source=entry.url,
-                title=entry.title,
-                kind=entry.kind,
-                url=entry.url,
-                attribution=entry.attribution,
-            )
-    elif target.is_dir():
-        for path in sorted(target.rglob("*")):
-            hidden = any(part.startswith(".") for part in path.relative_to(target).parts)
-            if path.is_file() and path.suffix.lower() in SUPPORTED_EXTENSIONS and not hidden:
-                yield _file(ingestor, path)
-    elif target.is_file():
-        yield _file(ingestor, target)
-    else:
-        raise LoaderError(f"No such file or folder: {target}")
-
-
-def _file(ingestor: Ingestor, path: Path, *, source: str | None = None, **known: str) -> Outcome:
-    """`known` is what a manifest says about the file; it wins over what the file says."""
-    source = source or path.resolve().as_posix()
-    try:
-        loaded = load_bytes(path.read_bytes(), name=path.name, source=source)
-    except (LoaderError, OSError) as error:
-        missing = isinstance(error, FileNotFoundError)
-        return ingestor.record_failure(
-            source=source,
-            title=known.get("title", path.name),
-            kind=known.get("kind", _kind_of(path)),
-            reason="The file is missing. Run: uv run cited fetch" if missing else str(error),
-            url=known.get("url"),
-        )
-    return ingestor.ingest(replace(loaded, **known))
-
-
-def _kind_of(path: Path) -> str:
-    return {".pdf": "pdf", ".html": "html", ".htm": "html"}.get(path.suffix.lower(), "markdown")
-
-
 # Search and stats
 
 
@@ -229,9 +222,14 @@ def _search(settings: Settings, question: str, limit: int) -> int:
 
     if result.best_similarity is not None:
         print(f"Best cosine similarity: {result.best_similarity:.3f} ({embedder.model})")
-    for credit in dict.fromkeys(hit.attribution for hit in result.hits if hit.attribution):
-        print(credit)
+    _credit(result.hits)
     return 0
+
+
+def _credit(hits: list[Hit]) -> None:
+    """The credit lines the sample documents' licences ask for."""
+    for line in dict.fromkeys(hit.attribution for hit in hits if hit.attribution):
+        print(line)
 
 
 def _stats() -> int:
@@ -270,6 +268,92 @@ def _stats() -> int:
     for source, reason in failed:
         print(f"Failed: {source}: {reason}")
     return 0
+
+
+# Ask
+
+
+def _ask(settings: Settings, question: str, model: str | None, fake: bool) -> int:
+    if not question.strip():
+        return _fail("Give a question.")
+    if fake:
+        settings = settings.model_copy(update={"embedder": "fake", "answerer": "fake"})
+    pipeline = build_pipeline(get_engine(), settings)
+    outcome = pipeline.ask(question, channel="cli", model=model)
+    reply = outcome.result
+
+    if isinstance(reply, Answer):
+        for sentence in reply.sentences:
+            print(sentence.text, "".join(f"[{marker}]" for marker in sentence.markers))
+        print()
+        for citation in reply.citations:
+            _print_passage(f"[{citation.marker}]", citation, outcome.hits)
+    else:
+        print("I don't know.")
+        print(reply.reason)
+        if reply.closest:
+            print("\nClosest passages:")
+        for number, passage in enumerate(reply.closest, start=1):
+            _print_passage(f"{number}.", passage, outcome.hits)
+
+    if not outcome.hits:
+        print(f"Has anything been ingested with {pipeline.embedder.model}?")
+    shown = reply.citations if isinstance(reply, Answer) else reply.closest
+    ids = {passage.chunk_id for passage in shown}
+    _credit([hit for hit in outcome.hits if hit.chunk_id in ids])
+    trace = reply.trace
+    seconds = sum(trace.latency_ms.model_dump().values()) / 1000
+    wrote = outcome.model or "no model asked"
+    print(f"\n{wrote}. Cost ${trace.cost_usd:.5f}. Time {seconds:.2f} s.")
+    return 0
+
+
+def _print_passage(label: str, passage: Passage, hits: list[Hit]) -> None:
+    place = f"page {passage.page}" if passage.page else passage.heading
+    print(f"{label} {passage.document_title}" + (f", {place}" if place else ""))
+    print(f'    "{" ".join(passage.quote.split())}"')
+    hit = next(hit for hit in hits if hit.chunk_id == passage.chunk_id)
+    print(f"    {hit.url or hit.source}")
+
+
+# Eval
+
+
+def _eval(settings: Settings, args: argparse.Namespace) -> int:
+    if args.threshold is not None:
+        if not 0 <= args.threshold <= 1:
+            return _fail("--threshold is from 0 to 1.")
+        settings = settings.model_copy(
+            update={"answer_threshold": args.threshold, "fake_answer_threshold": args.threshold}
+        )
+    items = evaluation.load_questions(args.questions, args.subset)
+    if not items:
+        return _fail(f"No questions in the {args.subset} set of {args.questions}.")
+    pipeline, judge = evaluation.make_eval(settings, fake=args.fake, corpus_directory=args.corpus)
+    try:
+        report = evaluation.run_eval(
+            pipeline,
+            judge,
+            items,
+            corpus_directory=args.corpus,
+            subset=args.subset,
+            fake=args.fake,
+            model=args.model,
+            note=args.note,
+            progress=lambda line: print(line, flush=True),
+        )
+    finally:
+        pipeline.engine.dispose()
+    json_path, markdown_path = evaluation.write_report(report, args.reports)
+
+    # The Markdown report down to its per-question table is the summary.
+    print()
+    print(evaluation.markdown(report).split("\n## Threshold")[0])
+    print(f"Reports: {markdown_path}\n         {json_path}")
+    return 0 if report.complete else 1
+
+
+# Fetch
 
 
 def _fetch(settings: Settings, directory: Path, accept_changes: bool) -> int:

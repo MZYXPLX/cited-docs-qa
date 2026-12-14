@@ -1,4 +1,5 @@
-"""Alembic environment: connects using the application's DATABASE_URL."""
+"""Alembic environment: connects using the application's DATABASE_URL, unless the caller
+passes another one, as the eval runner does for its own database."""
 
 from logging.config import fileConfig
 
@@ -12,14 +13,18 @@ if context.config.config_file_name is not None:
     fileConfig(context.config.config_file_name, disable_existing_loggers=False)
 
 
+def database_url() -> str:
+    return context.config.attributes.get("database_url") or get_settings().database_url
+
+
 def run_migrations_offline() -> None:
-    context.configure(url=get_settings().database_url, literal_binds=True)
+    context.configure(url=database_url(), literal_binds=True)
     with context.begin_transaction():
         context.run_migrations()
 
 
 def run_migrations_online() -> None:
-    engine = create_engine(get_settings().database_url, poolclass=pool.NullPool)
+    engine = create_engine(database_url(), poolclass=pool.NullPool)
     with engine.connect() as connection:
         context.configure(connection=connection)
         with context.begin_transaction():

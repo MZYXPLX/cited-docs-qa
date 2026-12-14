@@ -41,6 +41,11 @@ jobs:
       - run: uv run ruff format --check
       - run: uv run alembic upgrade head
       - run: uv run pytest
+      # Proves the eval harness on every change, with stand-ins for the paid services, so the
+      # scores say nothing about quality. A page that its publisher has edited is taken as it
+      # now is (this checkout is thrown away), so that the build does not fail for that.
+      - run: uv run cited fetch --accept-changes
+      - run: uv run cited eval --subset smoke --fake
 
   frontend:
     runs-on: ubuntu-latest
