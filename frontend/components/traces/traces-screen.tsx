@@ -60,7 +60,7 @@ export function TracesScreen() {
 
   return (
     <div className={`transition-[padding] duration-200 ${open ? "lg:pr-panel" : ""}`}>
-      <main id="content" className="@container mx-auto max-w-board px-4 pt-8 pb-20 md:px-6 md:pt-14">
+      <main className="@container mx-auto max-w-board px-4 pt-8 pb-20 md:px-6 md:pt-14">
         <h1 className="font-serif text-display md:text-display-lg">Traces</h1>
         <p className="mt-3 text-body text-ink-muted">What every question cost and how long it took.</p>
         {usingSampleData && (

@@ -2,6 +2,21 @@
 
 One entry per working session, newest first. Workers add theirs on their branch at the end of each session.
 
+## 14 Dec 2026: S1 step 4, worker
+
+- **Did:** the Settings screen at `/settings`: Answering (model, "I don't know" threshold, passages retrieved, with unsaved and saved states), Access as a preview (groups and members, what each group can see, "view as" one person) and Connections (Slack, help-centre sitemap, service keys as set or not set). New data layer calls `getAnswerSettings`, `saveAnswerSettings`, `getAccess`, `getSearchableDocuments`, `getConnections` (mock in `lib/api/mocks/settings.ts`, stubs in `http.ts`). Added `app/not-found.tsx` and `app/error.tsx`, sharing `components/shell/page-message.tsx`; deleted the now unused `coming-later.tsx`. No new dependencies. `lint`, `typecheck` and `build` pass.
+- **Fixed in the final pass:** every time is now seconds to two places (the trace stages were in ms, question times had one place); "Retrieved chunks" on a trace is now "Retrieved passages"; the sample data line sits under the introduction on every screen; the skip link works after moving between pages (hidden pages kept a second `#content`); scrolled or focused items no longer hide behind the sticky header.
+- **Checked in the browser:** all five screens at 1280 px and 390 px, light and dark; no sideways scroll at 390 px; the nav fits; one `h1` per page and headings in order; Settings controls by keyboard, saving, "view as", a help-centre sync showing up in Access and Connections; the not-found and error pages (error page with a planted error, "Try again" pressed, then removed). No console errors from the app apart from that planted error and the expected 404. Screenshots: `s1-step4-*.jpg` in the shared notes folder.
+- **Left:** PM review.
+- **Stopped at:** branch `s1-settings`, not committed. Next step: PM review.
+- **For the PM, choices to review:**
+  - The threshold is shown as 0 to 1 (sample default 0.35). The real score scale is for M2 to decide. Sample default for passages retrieved is 5, matching the top 5 the Evaluation screen talks about.
+  - Saving changes nothing else in the preview, and the screen says so.
+  - Access is read only. A document no group has been given, such as a new upload, is visible to nobody ("No group yet"). M4 should confirm that default.
+  - Groups, people and access rules are invented. The sample keys show Anthropic and Voyage as set and the two Slack tokens as not set, although no real keys exist yet.
+  - No "Connect Slack" button, because nothing could happen; the card says connecting is not available yet.
+  - "View as" asks the data layer which documents a person can search, so the real filter stays in the database query.
+
 ## 14 Dec 2026: S1 step 3, worker
 
 - **Did:** the Evaluation screen at `/evaluation` (run history that doubles as the run picker, six score cards with the change since the previous run, per-question table or list with a failures filter, type filter and search, and a detail panel with expected and actual answer, retrieved passages and the judge's reason) and the Traces screen at `/traces` (period picker, p50, p95, average and total cost, question count, SVG latency chart with a table view, question list with channel and outcome filters, and a detail panel with a stage waterfall and retrieved chunk ids). New data layer calls `listEvalRuns`, `getEvalRun`, `getEvalQuestion`, `getTraceSummary`, `listTraces`, `getTrace` (mocks in `lib/api/mocks/evals.ts`, `traces.ts` and `models.ts`, stubs in `http.ts`). No new dependencies. `lint`, `typecheck` and `build` pass.

@@ -44,11 +44,14 @@ export function DocumentsScreen() {
 
   return (
     <div className={`transition-[padding] duration-200 ${open ? "lg:pr-panel" : ""}`}>
-      <main id="content" className="@container mx-auto max-w-library px-4 pt-8 pb-20 md:px-6 md:pt-14">
+      <main className="@container mx-auto max-w-library px-4 pt-8 pb-20 md:px-6 md:pt-14">
         <h1 className="font-serif text-display md:text-display-lg">Documents</h1>
         <p className="mt-3 text-body text-ink-muted">
           Answers can only quote what is here. Add files, or sync the help centre.
         </p>
+        {usingSampleData && (
+          <p className="mt-2 text-ui text-ink-muted">Sample data: these documents are invented.</p>
+        )}
 
         <div className="mt-8 grid gap-6 @2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @2xl:gap-4">
           <DropZone onFiles={uploads.add} />
@@ -93,10 +96,6 @@ export function DocumentsScreen() {
               Loading the documents
             </p>
           )
-        )}
-
-        {usingSampleData && documents && documents.length > 0 && (
-          <p className="mt-10 text-ui text-ink-muted">Sample data: these documents are invented.</p>
         )}
       </main>
 

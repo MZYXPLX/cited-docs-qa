@@ -4,11 +4,13 @@ import { evalQuestion, evalRun, evalRuns } from "./evals";
 import { currentSource, listRecords, openingChunks, sync, uploadOne } from "./library";
 import { tokens, traceSummary } from "./models";
 import { preparedResults } from "./results";
+import { access, answerSettings, connections, searchable, storeSettings } from "./settings";
 import { findTrace, traceStats, tracesIn } from "./traces";
 
 /** Long enough to see the searching state. */
 const ASK_DELAY_MS = 1200;
 const PASSAGE_DELAY_MS = 200;
+const SAVE_DELAY_MS = 600;
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -119,5 +121,27 @@ export const api: ApiClient = {
   async getTrace(traceId) {
     await wait(PASSAGE_DELAY_MS);
     return findTrace(traceId);
+  },
+
+  async getAnswerSettings() {
+    return answerSettings();
+  },
+
+  async saveAnswerSettings(settings) {
+    await wait(SAVE_DELAY_MS);
+    return storeSettings(settings);
+  },
+
+  async getAccess() {
+    return access();
+  },
+
+  async getSearchableDocuments(personId) {
+    await wait(PASSAGE_DELAY_MS);
+    return searchable(personId);
+  },
+
+  async getConnections() {
+    return connections();
   },
 };

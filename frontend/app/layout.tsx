@@ -30,7 +30,11 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         </a>
         <Providers>
           <AppHeader />
-          {children}
+          {/* One target for the skip link. Pages left behind stay in the document, hidden, so their
+              own elements cannot carry the id. */}
+          <div id="content" tabIndex={-1} className="outline-none">
+            {children}
+          </div>
         </Providers>
       </body>
     </html>

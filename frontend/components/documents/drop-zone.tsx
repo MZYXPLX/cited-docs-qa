@@ -82,7 +82,7 @@ export function DropZone({ onFiles }: { onFiles: (files: File[]) => void }) {
       </div>
       {usingSampleData && (
         <p className="mt-2 text-ui text-ink-muted">
-          Sample data: nothing is sent anywhere. A PDF with “scan” in its name fails, to show that state.
+          In this preview nothing is sent anywhere. A PDF with “scan” in its name fails, to show that state.
         </p>
       )}
     </section>

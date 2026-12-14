@@ -1,5 +1,5 @@
 // The one data layer. Screens import from here and nowhere deeper.
-import type { ApiClient, TracePeriod, UploadUpdate } from "./types";
+import type { AnswerSettings, ApiClient, TracePeriod, UploadUpdate } from "./types";
 
 export type * from "./types";
 
@@ -65,4 +65,24 @@ export async function listTraces(period: TracePeriod) {
 
 export async function getTrace(traceId: string) {
   return (await client()).getTrace(traceId);
+}
+
+export async function getAnswerSettings() {
+  return (await client()).getAnswerSettings();
+}
+
+export async function saveAnswerSettings(settings: AnswerSettings) {
+  return (await client()).saveAnswerSettings(settings);
+}
+
+export async function getAccess() {
+  return (await client()).getAccess();
+}
+
+export async function getSearchableDocuments(personId: string) {
+  return (await client()).getSearchableDocuments(personId);
+}
+
+export async function getConnections() {
+  return (await client()).getConnections();
 }

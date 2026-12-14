@@ -6,8 +6,8 @@ Keep this page short and true. Only the PM edits it; workers log their work in `
 
 ## Where we are
 
-- **Phase:** screens first. M0 done; S1 steps 1 and 2 merged.
-- **Current milestone:** S1 Screens with invented data, step 3 of 4. Next: M1 Ingest + retrieval.
+- **Phase:** back end. M0 and S1 done.
+- **Current milestone:** M1 Ingest + retrieval. Next: M2 Answers with citations + eval set.
 - **Scope:** cited document Q&A (web + Slack) with evals and tracing; details in `CLAUDE.md`.
 - **Working mode (D15):** the PM runs the project to completion, approves screens and settles defaults; the owner is asked only for actions only they can take.
 
@@ -15,27 +15,26 @@ Keep this page short and true. Only the PM edits it; workers log their work in `
 
 | Task | Branch | Prompt issued | State |
 |---|---|---|---|
-| S1 step 3: Evaluation and Traces screens | `s1-evaluation` | 14 Dec 2026 | prompted |
+| M1: schema, loaders, chunking, embeddings, hybrid search, CLI, corpus sources | `m1-ingest` | 14 Dec 2026 | brief written, worker not started yet |
 
 States: prompted, in review, accepted, rejected.
 
-S1 steps: 1) tokens, shell, data layer, Ask, "I don't know"; 2) Documents; 3) Evaluation and Traces; 4) Settings and access, phone width and dark theme pass. The PM checks each step in the browser (D15).
-
 ## Done
 
-- S1 step 2: Documents screen (library, upload with progress and retry, help-centre sync, detail panel); shared SidePanel. PR #3, merged 14 Dec 2026. PM checked it in the browser.
-- S1 step 1: design tokens, app shell, data layer with mocks, Ask screen with source panel, "I don't know" state. PR #2, merged 14 Dec 2026. PM checked it in the browser: light and dark, 1280 and 390 px, no console errors.
+- S1 Screens with invented data: all six screens (Ask, "I don't know", Documents, Evaluation, Traces, Settings) plus not-found and error pages, through one data layer with mocks. Steps 1 to 4 in PRs #2 to #5, merged 14 Dec 2026. PM checked every screen in the browser, light and dark, 1280 and 390 px (exit check, D15).
 - M0 Setup: FastAPI `/health` on Postgres + pgvector, Alembic, docker compose, Next.js shell, CI for both halves. PR #1, merged 14 Dec 2026. PM ran the exit check locally.
 - Brief, decisions, milestones and session log created. 14 Dec 2026.
 
 ## Next
 
-1. S1 steps 3 and 4, one worker each.
-2. M1 needs the Voyage key; M2 needs the Anthropic key. The owner adds both; workers build against fakes until then.
+1. M1 (worker). Built and tested with a fake embedder; the exit check (ingest the sample corpus, CLI search) needs the Voyage key.
+2. M2 needs the Anthropic key.
+3. M3 connects the screens to the API: replace hand-written `frontend/lib/api/types.ts` with generated types, fill in `http.ts`.
 
 ## Known issues
 
-- **Production build has no data before M3.** `next build` does not read `.env.development`, so a deployed front end says the service is not connected until the API exists. Matters only if the front end is deployed before M3.
+- **Production build has no data before M3.** `next build` does not read `.env.development`, so a deployed front end says the service is not connected until the API exists.
+- **Settings defaults to confirm in M2 and M4:** the threshold scale (shown 0 to 1 on sample data) and that a document no group has been given is visible to nobody.
 
 ## Risks
 
@@ -44,5 +43,5 @@ S1 steps: 1) tokens, shell, data layer, Ask, "I don't know"; 2) Documents; 3) Ev
 
 ## Blocked on the owner
 
-- Voyage AI key (needed for M1) and Anthropic API key (needed for M2), put in `backend/.env` by the owner (never in chat).
+- Voyage AI key (needed for the M1 exit check) and Anthropic API key (needed for M2), put in `backend/.env` by the owner (never in chat).
 - Slack test workspace (needed by M3).
