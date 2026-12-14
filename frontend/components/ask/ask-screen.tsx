@@ -84,7 +84,7 @@ export function AskScreen() {
 
   return (
     <div className={`transition-[padding] duration-200 ${selection ? "lg:pr-panel" : ""}`}>
-      <main id="content" className="mx-auto max-w-reading px-4 pt-8 pb-20 md:px-6 md:pt-14">
+      <main className="mx-auto max-w-reading px-4 pt-8 pb-20 md:px-6 md:pt-14">
         {asked === null && (
           <div className="mb-8">
             <h1 className="font-serif text-display md:text-display-lg">
@@ -93,6 +93,11 @@ export function AskScreen() {
             <p className="mt-3 text-body text-ink-muted">
               Each answer quotes the passage it came from. If the documents do not cover your question, it says so.
             </p>
+            {usingSampleData && overview && (
+              <p className="mt-2 text-ui text-ink-muted">
+                Sample data: {overview.organisation} and its documents are invented.
+              </p>
+            )}
           </div>
         )}
         {asked !== null && <h1 className="sr-only">Ask</h1>}
@@ -149,12 +154,6 @@ export function AskScreen() {
             />
             {asked === null && <DocumentList documents={overview.documents} />}
           </div>
-        )}
-
-        {usingSampleData && asked === null && overview && (
-          <p className="mt-10 text-ui text-ink-muted">
-            Sample data: {overview.organisation} and its documents are invented.
-          </p>
         )}
       </main>
 

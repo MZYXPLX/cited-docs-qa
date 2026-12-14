@@ -55,7 +55,7 @@ export function EvaluationScreen() {
 
   return (
     <div className={`transition-[padding] duration-200 ${result ? "lg:pr-panel" : ""}`}>
-      <main id="content" className="@container mx-auto max-w-board px-4 pt-8 pb-20 md:px-6 md:pt-14">
+      <main className="@container mx-auto max-w-board px-4 pt-8 pb-20 md:px-6 md:pt-14">
         <h1 className="font-serif text-display md:text-display-lg">Evaluation</h1>
         <p className="mt-3 max-w-prose text-body text-ink-muted">
           The same questions are asked after every change. Some are answered by the documents and some are not, so both

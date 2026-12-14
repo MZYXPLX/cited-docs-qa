@@ -273,6 +273,63 @@ export interface TraceDetail extends TraceRecord {
   retrieved: RetrievedChunk[];
 }
 
+export interface AnswerSettings {
+  /** Id of the model that writes answers, one of the offered models. */
+  model: string;
+  /** 0 to 1. If the best passage scores below this, the reply is "I don't know". */
+  confidenceThreshold: number;
+  /** How many passages the search hands to the model. */
+  topK: number;
+}
+
+export interface AnswerModel {
+  modelId: string;
+  name: string;
+  /** One line on what choosing it changes. */
+  note: string;
+}
+
+export interface AnswerSettingsOverview {
+  settings: AnswerSettings;
+  models: AnswerModel[];
+}
+
+export interface AccessGroup {
+  groupId: string;
+  name: string;
+}
+
+export interface Person {
+  personId: string;
+  name: string;
+  groupIds: string[];
+}
+
+export interface AccessDocument extends DocumentSummary {
+  /** The groups that can search it. */
+  groupIds: string[];
+}
+
+export interface AccessOverview {
+  groups: AccessGroup[];
+  people: Person[];
+  /** Only documents that have been read, since no others can be searched. */
+  documents: AccessDocument[];
+}
+
+/** A key the server needs. Only whether it is set ever reaches the browser. */
+export interface ServiceKey {
+  /** Name of the environment variable. */
+  variable: string;
+  service: string;
+  isSet: boolean;
+}
+
+export interface Connections {
+  slack: { connected: boolean };
+  keys: ServiceKey[];
+}
+
 export interface ApiClient {
   getAskOverview(): Promise<AskOverview>;
   ask(question: string): Promise<AskResult>;
@@ -291,4 +348,11 @@ export interface ApiClient {
   /** Newest first. */
   listTraces(period: TracePeriod): Promise<TraceRecord[]>;
   getTrace(traceId: string): Promise<TraceDetail>;
+  getAnswerSettings(): Promise<AnswerSettingsOverview>;
+  /** Resolves with the settings as stored. */
+  saveAnswerSettings(settings: AnswerSettings): Promise<AnswerSettings>;
+  getAccess(): Promise<AccessOverview>;
+  /** Ids of the documents a search by this person can return. */
+  getSearchableDocuments(personId: string): Promise<string[]>;
+  getConnections(): Promise<Connections>;
 }

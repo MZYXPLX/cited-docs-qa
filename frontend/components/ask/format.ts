@@ -21,12 +21,15 @@ export function totalMs({ latencyMs }: TraceSummary) {
   return latencyMs.embed + latencyMs.retrieve + latencyMs.generate + latencyMs.check;
 }
 
+/** How long one question took. */
 export function seconds(trace: TraceSummary) {
-  return duration(totalMs(trace), 1);
+  return duration(totalMs(trace));
 }
 
-export function duration(ms: number, places = 2) {
-  return `${(ms / 1000).toFixed(places)} s`;
+/** Every time on screen is in seconds to two places, so that they can be compared. */
+export function duration(ms: number) {
+  if (ms > 0 && ms < 10) return "under 0.01 s";
+  return `${(ms / 1000).toFixed(2)} s`;
 }
 
 export function count(n: number, noun: string) {

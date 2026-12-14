@@ -20,4 +20,9 @@ export const api: ApiClient = {
   getTraceSummary: notConnected,
   listTraces: notConnected,
   getTrace: notConnected,
+  getAnswerSettings: notConnected,
+  saveAnswerSettings: notConnected,
+  getAccess: notConnected,
+  getSearchableDocuments: notConnected,
+  getConnections: notConnected,
 };

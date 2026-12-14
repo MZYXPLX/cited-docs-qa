@@ -2,7 +2,7 @@
 
 import { Dialog } from "radix-ui";
 import { useEffect, useState } from "react";
-import { cost, location, seconds, totalMs, usd } from "@/components/ask/format";
+import { cost, duration, location, seconds, totalMs, usd } from "@/components/ask/format";
 import { dateTime } from "@/components/documents/format";
 import { PanelHeader, SidePanel } from "@/components/shell/side-panel";
 import { getTrace, type Stage, type TraceDetail, type TraceRecord } from "@/lib/api";
@@ -110,7 +110,7 @@ function Detail({ detail }: { detail: TraceDetail }) {
                       />
                     )}
                   </span>
-                  <span className="text-right font-mono text-meta">{ms > 0 ? `${ms} ms` : "not run"}</span>
+                  <span className="text-right font-mono text-meta">{ms > 0 ? duration(ms) : "not run"}</span>
                 </div>
                 {ms > 0 && (
                   <p className="mt-1.5 flex flex-wrap gap-x-3 font-mono text-meta text-ink-muted">
@@ -126,8 +126,8 @@ function Detail({ detail }: { detail: TraceDetail }) {
         </ol>
       </section>
 
-      <section aria-label="Retrieved chunks" className="mt-6">
-        <h3 className="px-1 text-ui font-semibold">Retrieved chunks</h3>
+      <section aria-label="Retrieved passages" className="mt-6">
+        <h3 className="px-1 text-ui font-semibold">Retrieved passages</h3>
         <ol className="mt-2 rounded-sm border border-line bg-surface px-4">
           {detail.retrieved.map((chunk) => (
             <li key={chunk.chunkId} className="flex gap-3 border-b border-line py-2.5 last:border-b-0">

@@ -158,6 +158,12 @@
 }
 
 @layer base {
+  /* The header stays on screen, so anything scrolled to (the skip link's target, a focused control)
+     stops below it rather than behind it. */
+  html {
+    scroll-padding-top: var(--header-height);
+  }
+
   body {
     min-height: 100dvh;
     background-color: var(--canvas);

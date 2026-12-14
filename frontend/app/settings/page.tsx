@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { ComingLater } from "@/components/shell/coming-later";
+import { SettingsScreen } from "@/components/settings/settings-screen";
 
 export const metadata: Metadata = { title: "Settings" };
 
 export default function SettingsPage() {
-  return <ComingLater title="Settings" />;
+  return <SettingsScreen />;
 }
