@@ -19,7 +19,9 @@ Keep this page short and true. Only the PM edits it; workers log their work in `
 | M2: answer pipeline, citation check, "I don't know", traces, API, 56-question eval | `m2-answers` | 14 Dec 2026 | merged (PR #7); real eval waits on both keys |
 | M3a: connect the screens to the API | `m3-connect` | 14 Dec 2026 | merged (PR #8) |
 | M3b: Slack bot, passage links on the web page | `m3-slack` | 14 Dec 2026 | in review (PR #9): PM checks passed (ruff, 210 tests, front-end checks) |
-| M4: freshness and access by group | `m4-access` | 14 Dec 2026 | prompted (built on `m3-slack`, Opus) |
+| M4: freshness and access by group | `m4-access` | 14 Dec 2026 | in review (PR #10): PM checks passed (ruff, 239 tests, front-end checks, browser) |
+| M5a: demo mode and deploy config (back end) | `m5-showcase` | 14 Dec 2026 | prompted (built on `m4-access`) |
+| M5b: privacy, terms, metadata, demo-mode screens (front end) | `m5-showcase` | 14 Dec 2026 | prompted (part 1 now, demo-mode screens after M5a) |
 
 States: prompted, in review, accepted, rejected.
 

@@ -22,13 +22,13 @@ To change a decision, edit its row. If it changes a rule, update `CLAUDE.md` in 
 | D14 | Product name in the app is "Cited Docs"; the invented sample company is "Corvale Freight". (PM, under D15.) | 14 Dec 2026 |
 | D15 | The PM runs the project to completion: approves screens, settles defaults and records them here. The owner is asked only for actions only they can take (API keys, accounts, Slack workspace, hosting sign-ups). A new worker session per task, started without asking; the owner deletes finished sessions. | 14 Dec 2026 |
 | D12 | No real sign-in. The web page has a demo user switcher (sample people in different groups, one admin), clearly labelled as a demo, not authentication. Slack users map to demo people by Slack user id; an unmapped Slack user gets the "Everyone" group only. The hosted demo (M5) adds an access gate and rate limits. (PM, under D15.) | 14 Dec 2026 |
+| D11 | Hosting on free tiers: front end on Vercel, API on Render (Docker; it sleeps when idle, so the first question can take a minute), Postgres + pgvector on Supabase. The hosted demo runs in demo mode: no uploads, syncs or settings changes; rate limits per visitor and a daily spend cap; a visitor sees only traces of their own questions; demo traces deleted after 30 days. The Slack bot is shown locally and in the README, not hosted (Socket Mode needs an always-on process). (PM, under D15.) | 14 Dec 2026 |
 | D16 | Access by group: a person sees a document only if they share a group with it. New documents join "Everyone" unless given other groups. A document with no group is visible to nobody (fail closed). Only the admin may change groups or settings. The filter runs inside both retrieval queries (rule 3) and also guards passages, documents, traces and "I don't know" suggestions. Answer threshold is shown 0 to 1 (cosine similarity). (PM, under D15.) | 14 Dec 2026 |
 
 ## Defaults awaiting confirmation
 
 | ID | Decision | Default | Needed by |
 |---|---|---|---|
-| D11 | Front-end hosting | Vercel (free tier); back end on Fly.io or Render | M5 |
 ## Rejected or superseded
 
 | ID | Decision | Why |
