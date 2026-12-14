@@ -7,11 +7,13 @@ ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=0
 
 # Dependencies first, so this layer is reused when only the code changes.
 COPY pyproject.toml uv.lock ./
-RUN uv sync --locked --no-dev
+RUN uv sync --locked --no-dev --no-install-project
 
 COPY alembic.ini ./
 COPY migrations ./migrations
 COPY app ./app
+# Then the application itself, which adds the `cited` command.
+RUN uv sync --locked --no-dev
 
 RUN useradd --system --uid 10001 app
 USER app

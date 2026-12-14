@@ -18,7 +18,7 @@ Python 3.12, FastAPI, Postgres 16 + pgvector, Claude, Voyage AI embeddings, Next
 
 ## Run locally
 
-You need Docker, [uv](https://docs.astral.sh/uv/) and Node 24. No API keys are needed yet.
+You need Docker, [uv](https://docs.astral.sh/uv/) and Node 24. You can ingest and search without any API key; a Voyage AI key turns on real embeddings.
 
 ### API and database in Docker
 
@@ -48,13 +48,46 @@ uv run alembic upgrade head
 uv run uvicorn app.main:app --reload
 ```
 
-Checks, also from `backend/` (the tests need the database running):
+Checks, also from `backend/`. The tests need the database running; they create and drop their own `cited_test` databases, so your documents are left alone.
 
 ```sh
 uv run ruff check
 uv run ruff format --check
 uv run pytest
 ```
+
+### Ingest and search
+
+From `backend/`, with the database running and migrated. To try it straight away, use the fake embedder, which needs no key:
+
+```sh
+uv run cited --embedder fake ingest tests/fixtures/library
+uv run cited --embedder fake search "how many holiday days can I carry over" -k 3
+```
+
+The fake embedder only matches words. For real search, add `VOYAGE_API_KEY=...` to `backend/.env` and leave out `--embedder fake`. Then fetch and ingest the sample corpus:
+
+```sh
+uv run cited fetch                     # 22 freely licensed documents, about 2 MB
+uv run cited ingest ../evals/corpus
+uv run cited search "how long can a lorry driver drive in a day" -k 5
+uv run cited stats
+```
+
+The sample documents belong to their publishers and are not in this repository. `cited fetch` downloads them and checks each against a recorded sha256; if a publisher has changed one since, it says which and exits with an error, and `--accept-changes` takes the new version. Their addresses, licences and credit lines are in [evals/corpus/SOURCES.md](evals/corpus/SOURCES.md).
+
+`cited ingest` takes a file (PDF, Markdown or HTML), a folder, or the address of a help centre's sitemap:
+
+```sh
+uv run cited ingest path/to/handbook.pdf
+uv run cited ingest https://docs.gitlab.com/sitemap.xml --prefix /user/profile/ --max-pages 20
+```
+
+The crawler stays on the sitemap's host, obeys `robots.txt`, waits a second between requests and stops at the page limit. Running ingest again skips documents that have not changed, and indexes them again if the embedding model or the chunk sizes have.
+
+Search combines nearest vectors with Postgres full-text search, merged by reciprocal rank fusion. Each result shows the document, the page or heading, the passage exactly as extracted, and its rank in both searches.
+
+Model names, the vector size, chunk sizes and search settings are read from the environment; the names are in `backend/.env.example` and the defaults in `backend/app/config.py`. The vector size is fixed when the table is created: after changing `EMBEDDING_DIM`, run `uv run alembic downgrade 0001`, then `uv run alembic upgrade head`, and ingest again.
 
 ### Front end
 

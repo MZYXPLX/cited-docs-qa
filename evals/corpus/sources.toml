@@ -1,0 +1,206 @@
+# The sample corpus. `uv run cited fetch` downloads these; `uv run cited ingest ../evals/corpus`
+# indexes them. Licences and attribution are explained in SOURCES.md.
+
+# Health and safety leaflets (PDF), UK Health and Safety Executive
+
+[[document]]
+file = "files/hse/manual-handling-at-work.pdf"
+sha256 = "7532812264700a1ab183acd411ecdc8b4ac8c12e1a25a454374d025b0e26e7c9"
+url = "https://www.hse.gov.uk/pubns/indg143.pdf"
+kind = "pdf"
+title = "Manual handling at work: A brief guide"
+licence = "OGL-3.0"
+attribution = "Contains public sector information published by the Health and Safety Executive and licensed under the Open Government Licence v3.0."
+
+[[document]]
+file = "files/hse/display-screen-equipment.pdf"
+sha256 = "57bcdb0e2b9c4de785c117b9e7461294fa8892e6d365675ec7c67bee38308cf5"
+url = "https://www.hse.gov.uk/pubns/indg36.pdf"
+kind = "pdf"
+title = "Working with display screen equipment (DSE): A brief guide"
+licence = "OGL-3.0"
+attribution = "Contains public sector information published by the Health and Safety Executive and licensed under the Open Government Licence v3.0."
+
+[[document]]
+file = "files/hse/workplace-transport-safety.pdf"
+sha256 = "486a1dedcc07e6c24f36220615febfcfedba215fcbd170a09c2d63419d88ab45"
+url = "https://www.hse.gov.uk/pubns/indg199.pdf"
+kind = "pdf"
+title = "Workplace transport safety: A brief guide"
+licence = "OGL-3.0"
+attribution = "Contains public sector information published by the Health and Safety Executive and licensed under the Open Government Licence v3.0."
+
+# Staff handbook topics, GOV.UK guidance
+
+[[document]]
+file = "files/govuk/holiday-entitlement.html"
+sha256 = "5b372b7aae0468d7f9619921673987c8d77e211a843aeda4ae465276e13617b8"
+url = "https://www.gov.uk/holiday-entitlement-rights"
+kind = "html"
+title = "Holiday entitlement"
+licence = "OGL-3.0"
+attribution = "Contains public sector information from GOV.UK licensed under the Open Government Licence v3.0."
+
+[[document]]
+file = "files/govuk/holiday-pay.html"
+sha256 = "7f9045929848ecba3e830caad45cba19174998513f2a0f7aa301f637cb5369c3"
+url = "https://www.gov.uk/holiday-entitlement-rights/holiday-pay"
+kind = "html"
+title = "Holiday entitlement: Holiday pay"
+licence = "OGL-3.0"
+attribution = "Contains public sector information from GOV.UK licensed under the Open Government Licence v3.0."
+
+[[document]]
+file = "files/govuk/holiday-booking-time-off.html"
+sha256 = "784ebf1f2d31da23ff9ed2094f20a13597f3803e0236d0253d5dcd3bc71b7dbe"
+url = "https://www.gov.uk/holiday-entitlement-rights/booking-time-off"
+kind = "html"
+title = "Holiday entitlement: Booking time off"
+licence = "OGL-3.0"
+attribution = "Contains public sector information from GOV.UK licensed under the Open Government Licence v3.0."
+
+[[document]]
+file = "files/govuk/holiday-leaving-a-job.html"
+sha256 = "81f9d73fc175278e09c89ec73559089f5ad518a9e6b0149ded038d57540a585b"
+url = "https://www.gov.uk/holiday-entitlement-rights/taking-holiday-before-leaving-a-job"
+kind = "html"
+title = "Holiday entitlement: Taking holiday before leaving a job"
+licence = "OGL-3.0"
+attribution = "Contains public sector information from GOV.UK licensed under the Open Government Licence v3.0."
+
+[[document]]
+file = "files/govuk/sick-pay.html"
+sha256 = "31ced1cab787a6d09d451f25aaa2db62396d26ca1800470c6697706727808483"
+url = "https://www.gov.uk/statutory-sick-pay"
+kind = "html"
+title = "Statutory Sick Pay"
+licence = "OGL-3.0"
+attribution = "Contains public sector information from GOV.UK licensed under the Open Government Licence v3.0."
+
+[[document]]
+file = "files/govuk/sick-pay-what-you-get.html"
+sha256 = "cd2c84552ec7ddbfa890131dd25d097204425eed29cc86df77c5ba64aa8d21b7"
+url = "https://www.gov.uk/statutory-sick-pay/what-youll-get"
+kind = "html"
+title = "Statutory Sick Pay: What you will get"
+licence = "OGL-3.0"
+attribution = "Contains public sector information from GOV.UK licensed under the Open Government Licence v3.0."
+
+[[document]]
+file = "files/govuk/sick-pay-eligibility.html"
+sha256 = "9403b5ffb11e35a0fd6e0cb7a73c3ce6c707b4630db186e4b25e898fda8dd5d7"
+url = "https://www.gov.uk/statutory-sick-pay/eligibility"
+kind = "html"
+title = "Statutory Sick Pay: Eligibility"
+licence = "OGL-3.0"
+attribution = "Contains public sector information from GOV.UK licensed under the Open Government Licence v3.0."
+
+[[document]]
+file = "files/govuk/sick-pay-how-to-claim.html"
+sha256 = "057e80cda8950dd2bcf23e66d8d3c948c373a112ff9db31a8945fe0a9f6fd9f3"
+url = "https://www.gov.uk/statutory-sick-pay/how-to-claim"
+kind = "html"
+title = "Statutory Sick Pay: How to claim"
+licence = "OGL-3.0"
+attribution = "Contains public sector information from GOV.UK licensed under the Open Government Licence v3.0."
+
+[[document]]
+file = "files/govuk/rest-breaks.html"
+sha256 = "f00b76c95eefe54d3084d6e6fd0caad1bfbe55bc3c092fa4fa60063b19eb8f11"
+url = "https://www.gov.uk/rest-breaks-work"
+kind = "html"
+title = "Rest breaks at work"
+licence = "OGL-3.0"
+attribution = "Contains public sector information from GOV.UK licensed under the Open Government Licence v3.0."
+
+[[document]]
+file = "files/govuk/rest-breaks-taking-breaks.html"
+sha256 = "69460178a259c9aa2c27348aa9902c2ac7aee995cdf870e4b4445168f2f51748"
+url = "https://www.gov.uk/rest-breaks-work/taking-breaks"
+kind = "html"
+title = "Rest breaks at work: Taking breaks"
+licence = "OGL-3.0"
+attribution = "Contains public sector information from GOV.UK licensed under the Open Government Licence v3.0."
+
+[[document]]
+file = "files/govuk/drivers-hours-gb-rules.html"
+sha256 = "8feb20af51ee33c4ded3677bc955ef0ae84195f4cec6533fd3fdce0c05005b87"
+url = "https://www.gov.uk/drivers-hours/gb-domestic-rules"
+kind = "html"
+title = "Drivers' hours: GB domestic rules"
+licence = "OGL-3.0"
+attribution = "Contains public sector information from GOV.UK licensed under the Open Government Licence v3.0."
+
+[[document]]
+file = "files/govuk/drivers-hours-eu-rules.html"
+sha256 = "da50cf87b0b8aa91a78b5733d42ac8e5c0eb29d4cab1d5959e649f256a8c2731"
+url = "https://www.gov.uk/drivers-hours/eu-rules"
+kind = "html"
+title = "Drivers' hours: EU rules"
+licence = "OGL-3.0"
+attribution = "Contains public sector information from GOV.UK licensed under the Open Government Licence v3.0."
+
+# Help centre, GitLab product documentation
+
+[[document]]
+file = "files/gitlab/passwords.html"
+sha256 = "07070d5eeddd8ffcf1f5b988299ecfa33ae700e016f561f1aa8aa23a739e944d"
+url = "https://docs.gitlab.com/user/profile/user_passwords/"
+kind = "help-page"
+title = "GitLab help: User passwords"
+licence = "CC-BY-SA-4.0"
+attribution = "GitLab Docs by GitLab, licensed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)."
+
+[[document]]
+file = "files/gitlab/two-factor-authentication.html"
+sha256 = "541bff4257ac56a94927d7dbddd4ed5d5aed878076adf4f5bf92ce03f463c841"
+url = "https://docs.gitlab.com/user/profile/account/two_factor_authentication/"
+kind = "help-page"
+title = "GitLab help: Two-factor authentication"
+licence = "CC-BY-SA-4.0"
+attribution = "GitLab Docs by GitLab, licensed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)."
+
+[[document]]
+file = "files/gitlab/ssh-keys.html"
+sha256 = "42cfeaf016509dd6100c153a90587cb187bcacc3fcceaf18bfee13c0d29f4f34"
+url = "https://docs.gitlab.com/user/ssh/"
+kind = "help-page"
+title = "GitLab help: SSH keys"
+licence = "CC-BY-SA-4.0"
+attribution = "GitLab Docs by GitLab, licensed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)."
+
+[[document]]
+file = "files/gitlab/personal-access-tokens.html"
+sha256 = "888226f5e53af5b4caf7dbb1a617af8b168fa5318d082538c0df1f47099ae640"
+url = "https://docs.gitlab.com/user/profile/personal_access_tokens/"
+kind = "help-page"
+title = "GitLab help: Personal access tokens"
+licence = "CC-BY-SA-4.0"
+attribution = "GitLab Docs by GitLab, licensed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)."
+
+[[document]]
+file = "files/gitlab/notifications.html"
+sha256 = "882cf2df62560334fb144592096f5ed4a6635004a5104a1289ecb2f107dd8012"
+url = "https://docs.gitlab.com/user/profile/notifications/"
+kind = "help-page"
+title = "GitLab help: Notification emails"
+licence = "CC-BY-SA-4.0"
+attribution = "GitLab Docs by GitLab, licensed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)."
+
+[[document]]
+file = "files/gitlab/merge-request-approvals.html"
+sha256 = "89dd76b16822248af6a72260de731de2427029fcf911d6339899298ae517e7f6"
+url = "https://docs.gitlab.com/user/project/merge_requests/approvals/"
+kind = "help-page"
+title = "GitLab help: Merge request approvals"
+licence = "CC-BY-SA-4.0"
+attribution = "GitLab Docs by GitLab, licensed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)."
+
+[[document]]
+file = "files/gitlab/protected-branches.html"
+sha256 = "7b1dc15e582aebc1282067c25aa7fe00178718cb575ace211bce23208b268702"
+url = "https://docs.gitlab.com/user/project/repository/branches/protected/"
+kind = "help-page"
+title = "GitLab help: Protected branches"
+licence = "CC-BY-SA-4.0"
+attribution = "GitLab Docs by GitLab, licensed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)."

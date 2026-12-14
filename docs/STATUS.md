@@ -15,7 +15,8 @@ Keep this page short and true. Only the PM edits it; workers log their work in `
 
 | Task | Branch | Prompt issued | State |
 |---|---|---|---|
-| M1: schema, loaders, chunking, embeddings, hybrid search, CLI, corpus sources | `m1-ingest` | 14 Dec 2026 | brief written, worker not started yet |
+| M1: schema, loaders, chunking, embeddings, hybrid search, CLI, corpus sources | `m1-ingest` | 14 Dec 2026 | in review: PM checks passed (ruff, 59 tests); exit check waits on the Voyage key |
+| M2: answer endpoint, citation check, "I don't know", eval set | `m2-answers` | 14 Dec 2026 | prompted (built on `m1-ingest`) |
 
 States: prompted, in review, accepted, rejected.
 

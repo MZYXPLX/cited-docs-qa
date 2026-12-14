@@ -11,4 +11,6 @@ node_modules/
 out/
 coverage/
 evals/reports/*.local.*
+# Third-party documents: `uv run cited fetch` downloads and checks them.
+evals/corpus/files/
 .DS_Store

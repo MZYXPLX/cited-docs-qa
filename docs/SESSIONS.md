@@ -2,6 +2,27 @@
 
 One entry per working session, newest first. Workers add theirs on their branch at the end of each session.
 
+## 14 Dec 2026: M1 ingest and search, worker
+
+- **Did:** migration `0002` (`documents`, `chunks`, HNSW and GIN indexes); loaders for PDF (pypdf), Markdown and HTML; a sitemap crawler (one host, robots.txt, 1 s between requests, page cap); chunking on pages and headings then by size; `Embedder` with Voyage (REST over httpx) and a fake; hybrid search merged with RRF; the `cited` command (`ingest`, `search`, `stats`, `fetch`); sample corpus of 22 documents in `evals/corpus/` with `SOURCES.md` and `sources.toml`; README "Ingest and search".
+- **Checked:** `ruff check`, `ruff format --check` and `pytest` (59 tests, against Docker Postgres) pass. Ingest and search run over the fixtures and the corpus with the fake embedder. Three live GitLab help pages crawled, then skipped as unchanged on the second run. The API image builds and `/health` is ok. Database stopped, dev tables left empty (schema at `0002`).
+- **Not checked:** anything with a real Voyage key, so retrieval quality is unknown and the M1 exit check is open. CI has not run these changes.
+- **Stopped at:** branch `m1-ingest`, not committed. Next step: PM review.
+- **For the PM, choices to review:**
+  - **Corpus differs from D10.** The GitLab handbook is out: its site says "All Rights Reserved" and the repository's licence covers "the GitLab Software". GOV.UK guidance (OGL v3.0) stands in for the handbook; GitLab docs (CC BY-SA 4.0) are the help centre; three HSE leaflets are the PDFs.
+  - **After PM review (D10): no third-party files in the repo.** `evals/corpus/files/` is gitignored. `sources.toml` pins each saved file by sha256; `cited fetch` skips matching files, refuses and names mismatches with a non-zero exit, and `--accept-changes` saves them and rewrites the hashes. A clean copy fetched all 22 and matched. Tests in `tests/test_corpus.py` use a local fixture and no network. Two limits: files already present are not re-checked upstream (delete `files/` to do that), and a change to how pages are reduced also changes their hashes.
+  - Defaults: `voyage-4` at 1024 dimensions; passages of about 400 tokens (500 at most, 50 overlap, estimated at four characters a token); 20 candidates from each search, 5 results, RRF k 60.
+  - The title and heading go in with each passage when it is embedded. The stored text is untouched.
+  - Full-text search matches any word of the question, not all of them.
+  - If a document that was ready fails to re-read, its last good passages stay searchable and it shows as failed.
+  - A local file is identified by its absolute path. M3 must show the file name only, not that path.
+  - PDF text is tidied (wrapped lines joined, running headers removed, bullets written as "- "), so M3's highlighting on the real page needs tolerant matching. PDFs have page numbers but no headings.
+  - Columns beyond the brief: `url`, `attribution`, `content` (extracted text), `index_signature`, `embedding_model`, `embedding_tokens`.
+  - `pyproject.toml` now has a build system so that `cited` exists, and the `Dockerfile` installs in two steps. CI is unchanged.
+  - Used `httpx` as briefed; the dev group also has `httpx2` for FastAPI's test client.
+  - For M3, if anyone but the operator can enter a sitemap address, block private network addresses first.
+- **Needs the owner:** `VOYAGE_API_KEY` in `backend/.env`, then `uv run cited ingest ../evals/corpus` and a few searches (about 50,000 tokens).
+
 ## 14 Dec 2026: S1 step 4, worker
 
 - **Did:** the Settings screen at `/settings`: Answering (model, "I don't know" threshold, passages retrieved, with unsaved and saved states), Access as a preview (groups and members, what each group can see, "view as" one person) and Connections (Slack, help-centre sitemap, service keys as set or not set). New data layer calls `getAnswerSettings`, `saveAnswerSettings`, `getAccess`, `getSearchableDocuments`, `getConnections` (mock in `lib/api/mocks/settings.ts`, stubs in `http.ts`). Added `app/not-found.tsx` and `app/error.tsx`, sharing `components/shell/page-message.tsx`; deleted the now unused `coming-later.tsx`. No new dependencies. `lint`, `typecheck` and `build` pass.

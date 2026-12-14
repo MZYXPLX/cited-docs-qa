@@ -8,7 +8,8 @@ from sqlalchemy import create_engine, pool
 from app.config import get_settings
 
 if context.config.config_file_name is not None:
-    fileConfig(context.config.config_file_name)
+    # Keep the application's loggers when migrations run inside it, as they do in tests.
+    fileConfig(context.config.config_file_name, disable_existing_loggers=False)
 
 
 def run_migrations_offline() -> None:
