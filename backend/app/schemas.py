@@ -184,7 +184,10 @@ class LibraryDocument(DocumentSummary):
     chunk_count: int | None
     size_bytes: int
     added_at: datetime
-    last_synced_at: datetime | None
+    last_synced_at: datetime | None = Field(description="When it was last read, changed or not.")
+    updated_at: datetime | None = Field(
+        description="When its text last changed. Null until it has been read."
+    )
     status: DocumentStatus
 
 
@@ -206,6 +209,7 @@ class HelpCentreSource(ApiModel):
     sitemap_url: str | None = Field(description="Null when no help centre is set up.")
     pages_found: int
     last_synced_at: datetime | None
+    sync_every_minutes: int | None = Field(description="Null when it is synced only by hand.")
 
 
 class SyncStatus(ApiModel):
@@ -214,6 +218,7 @@ class SyncStatus(ApiModel):
     state: Literal["idle", "running", "done", "failed"]
     new_pages: int
     failed_pages: int
+    removed_pages: int = Field(description="Pages the sitemap no longer lists, now removed.")
     reason: str | None = Field(description="Why the sync failed.")
     source: HelpCentreSource
 
@@ -365,9 +370,22 @@ class AccessGroup(ApiModel):
 
 
 class Person(ApiModel):
+    """A demo person (D12): whose access the page uses, not a signed-in account."""
+
     person_id: str
     name: str
     group_ids: list[str]
+    is_admin: bool
+
+
+class DemoPeople(ApiModel):
+    people: list[Person]
+    groups: list[AccessGroup]
+    default_person_id: str = Field(description="Whom the API asks as when the page names no one.")
+
+
+class DocumentGroups(ApiModel):
+    group_ids: list[str] = Field(description="With none, no one can read the document.")
 
 
 class AccessDocument(DocumentSummary):

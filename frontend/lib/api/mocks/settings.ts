@@ -1,5 +1,15 @@
-// Invented people, access rules and connections for the Settings screen.
-import type { AccessOverview, AnswerSettings, AnswerSettingsOverview, Connections, Person } from "../types";
+// Invented people, access rules and connections for the Settings screen. They follow the
+// demo people the API seeds, so switching between mocks and the API changes no screen.
+import { chosenPersonId } from "../person";
+import type {
+  AccessDocument,
+  AccessOverview,
+  AnswerSettings,
+  AnswerSettingsOverview,
+  Connections,
+  DemoPeople,
+  Person,
+} from "../types";
 import { listRecords } from "./library";
 import { ANSWER_MODEL, LARGE_MODEL } from "./models";
 
@@ -21,41 +31,38 @@ export function answerSettings(): AnswerSettingsOverview {
 }
 
 export function storeSettings(settings: AnswerSettings): AnswerSettings {
+  administratorOnly();
   saved = { ...settings };
   return { ...saved };
 }
 
+const EVERYONE = "everyone";
+const DEFAULT_PERSON = "sam";
+
 const groups = [
+  { groupId: EVERYONE, name: "Everyone" },
   { groupId: "drivers", name: "Drivers" },
   { groupId: "managers", name: "Depot managers" },
   { groupId: "people", name: "People team" },
   { groupId: "it", name: "IT" },
 ];
 
+const allGroups = groups.map((group) => group.groupId);
+
+/** In name order, as the API lists them. */
 const people: Person[] = [
-  { personId: "sam", name: "Sam Okafor", groupIds: ["drivers"] },
-  { personId: "priya", name: "Priya Nair", groupIds: ["drivers"] },
-  { personId: "tom", name: "Tom Whitaker", groupIds: ["drivers"] },
-  // A manager who still drives, so is in two groups.
-  { personId: "elena", name: "Elena Marsh", groupIds: ["drivers", "managers"] },
-  { personId: "dan", name: "Dan Holloway", groupIds: ["managers"] },
-  { personId: "ruth", name: "Ruth Kamara", groupIds: ["people"] },
-  { personId: "leo", name: "Leo Brandt", groupIds: ["people"] },
-  { personId: "mei", name: "Mei Foster", groupIds: ["it"] },
-  { personId: "omar", name: "Omar Haddad", groupIds: ["it"] },
+  // A manager who still drives, so is in three groups.
+  { personId: "elena", name: "Elena Marsh", groupIds: [EVERYONE, "drivers", "managers"], isAdmin: false },
+  { personId: "mei", name: "Mei Foster", groupIds: allGroups, isAdmin: true },
+  { personId: "ruth", name: "Ruth Kamara", groupIds: [EVERYONE, "people"], isAdmin: false },
+  { personId: "sam", name: "Sam Okafor", groupIds: [EVERYONE, "drivers"], isAdmin: false },
+  { personId: "tom", name: "Tom Whitaker", groupIds: [EVERYONE], isAdmin: false },
 ];
 
-const everyone = groups.map((group) => group.groupId);
 const onTheRoad = ["drivers", "managers"];
 
-/** Which groups can search each document. One that is not listed is open to none yet. */
+/** Which groups can read each document. One that is not listed joins Everyone, as on the API. */
 const rules: Record<string, string[]> = {
-  handbook: everyone,
-  expenses: everyone,
-  "it-security": everyone,
-  "health-safety": everyone,
-  "help-leave": everyone,
-  "help-sickness": everyone,
   "help-driving": onTheRoad,
   "help-checks": onTheRoad,
   "help-winter": onTheRoad,
@@ -63,29 +70,60 @@ const rules: Record<string, string[]> = {
   "service-desk": ["it"],
 };
 
-export function access(): AccessOverview {
-  return structuredClone({
-    groups,
-    people,
-    documents: listRecords()
-      .filter((record) => record.status.state === "ready")
-      .map(({ documentId, title, kind, source }) => ({
-        documentId,
-        title,
-        kind,
-        source,
-        groupIds: rules[documentId] ?? [],
-      })),
-  });
+const groupsOf = (documentId: string) => rules[documentId] ?? [EVERYONE];
+
+export function demoPeople(): DemoPeople {
+  return structuredClone({ people, groups, defaultPersonId: DEFAULT_PERSON });
 }
 
-/** Stands in for the database query, which will do this filtering itself. */
+function asking(): Person {
+  const personId = chosenPersonId() ?? DEFAULT_PERSON;
+  return people.find((person) => person.personId === personId) ?? people.find((p) => p.personId === DEFAULT_PERSON)!;
+}
+
+function administratorOnly() {
+  const person = asking();
+  if (!person.isAdmin) {
+    throw new Error(`Only an administrator can change this. You are viewing as ${person.name}.`);
+  }
+}
+
+const readable = (person: Person, documentId: string) =>
+  groupsOf(documentId).some((groupId) => person.groupIds.includes(groupId));
+
+function accessDocuments(person: Person): AccessDocument[] {
+  return listRecords()
+    .filter((record) => record.status.state === "ready")
+    .filter((record) => person.isAdmin || readable(person, record.documentId))
+    .map(({ documentId, title, kind, source }) => ({ documentId, title, kind, source, groupIds: groupsOf(documentId) }));
+}
+
+export function access(): AccessOverview {
+  return structuredClone({ groups, people, documents: accessDocuments(asking()) });
+}
+
+export function storeDocumentGroups(documentId: string, groupIds: string[]): AccessDocument {
+  administratorOnly();
+  const unknown = groupIds.find((groupId) => !allGroups.includes(groupId));
+  if (unknown) throw new Error(`There is no group '${unknown}'.`);
+  rules[documentId] = [...new Set(groupIds)].sort(
+    (a, b) => allGroups.indexOf(a) - allGroups.indexOf(b),
+  );
+  const document = accessDocuments(asking()).find((other) => other.documentId === documentId);
+  if (!document) throw new Error("No such document.");
+  return structuredClone(document);
+}
+
+/** Stands in for the database query, which does this filtering itself. */
 export function searchable(personId: string): string[] {
   const person = people.find((other) => other.personId === personId);
   if (!person) throw new Error(`No person with id ${personId}.`);
-  return access()
-    .documents.filter((document) => document.groupIds.some((groupId) => person.groupIds.includes(groupId)))
-    .map((document) => document.documentId);
+  return accessDocuments({ ...person, isAdmin: false }).map((document) => document.documentId);
+}
+
+/** Whether the person the page asks as may read this document. */
+export function canRead(documentId: string): boolean {
+  return readable(asking(), documentId);
 }
 
 export function connections(): Connections {

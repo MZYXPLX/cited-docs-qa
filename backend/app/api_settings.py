@@ -1,18 +1,31 @@
-"""The routes behind the Settings screen: how questions are answered, what is connected and, as
-a placeholder until access control is built, who can search what."""
+"""The routes behind the Settings screen and the demo switcher: how questions are answered, who
+can read what, and what is connected.
 
+Anyone may look; only the administrator may change anything (D16). A person who is not the
+administrator sees only the documents they may read, here as everywhere.
+"""
+
+import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
-from app import answer_settings
+from app import answer_settings, models
+from app.access import (
+    Reader,
+    find_reader,
+    get_reader,
+    require_admin,
+    set_document_groups,
+    unknown_groups,
+    visible_to,
+)
 from app.answer import Tuning
 from app.api_library import shown_source
 from app.config import ANSWER_MODEL_LABELS, Settings, get_settings
 from app.db import get_session
-from app.models import Document
 from app.schemas import (
     AccessDocument,
     AccessGroup,
@@ -22,20 +35,16 @@ from app.schemas import (
     AnswerSettingsOverview,
     ApiError,
     Connections,
+    DemoPeople,
+    DocumentGroups,
+    Person,
     ServiceKey,
     SlackConnection,
 )
 
 router = APIRouter()
 
-# The groups the access rules will be written for. No one is in them yet, and until the rules
-# exist every group, like everyone else, can search every document.
-_GROUPS = (
-    ("drivers", "Drivers"),
-    ("managers", "Depot managers"),
-    ("people", "People team"),
-    ("it", "IT"),
-)
+_ADMIN_ONLY = {status.HTTP_403_FORBIDDEN: {"model": ApiError}}
 _KEYS = (
     ("ANTHROPIC_API_KEY", "Claude, for answers", "anthropic_api_key"),
     ("VOYAGE_API_KEY", "Voyage, for search", "voyage_api_key"),
@@ -73,12 +82,13 @@ def get_answer_settings(
 @router.put(
     "/settings",
     operation_id="saveAnswerSettings",
-    responses={status.HTTP_400_BAD_REQUEST: {"model": ApiError}},
+    responses={status.HTTP_400_BAD_REQUEST: {"model": ApiError}, **_ADMIN_ONLY},
 )
 def save_answer_settings(
     wanted: AnswerSettings,
     session: Annotated[Session, Depends(get_session)],
     settings: Annotated[Settings, Depends(get_settings)],
+    _: Annotated[Reader, Depends(require_admin)],
 ) -> AnswerSettings:
     """Replies with the settings as stored, which apply from the next question on."""
     if wanted.model not in settings.answer_models:
@@ -109,33 +119,124 @@ def get_connections(settings: Annotated[Settings, Depends(get_settings)]) -> Con
     )
 
 
-@router.get("/access", operation_id="getAccess")
-def get_access(session: Annotated[Session, Depends(get_session)]) -> AccessOverview:
-    documents = session.scalars(
-        select(Document).where(Document.status == "ready").order_by(Document.title)
+# People and access
+
+
+def _people(session: Session) -> list[Person]:
+    people = session.scalars(
+        select(models.Person).where(~models.Person.is_service).order_by(models.Person.name)
     )
-    everyone = [group_id for group_id, _ in _GROUPS]
+    return [
+        Person(
+            person_id=person.id,
+            name=person.name,
+            group_ids=[group.id for group in person.groups],
+            is_admin=person.is_admin,
+        )
+        for person in people
+    ]
+
+
+@router.get("/people", operation_id="listPeople")
+def list_people(
+    session: Annotated[Session, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> DemoPeople:
+    """The demo people the page can ask as, and the groups they are in. This is a demo switcher,
+    not sign-in (D12)."""
+    return DemoPeople(
+        people=_people(session), groups=_groups(session), default_person_id=settings.demo_person
+    )
+
+
+def _groups(session: Session) -> list[AccessGroup]:
+    groups = session.scalars(select(models.Group).order_by(models.Group.position))
+    return [AccessGroup(group_id=group.id, name=group.name) for group in groups]
+
+
+def _access_document(document: models.Document) -> AccessDocument:
+    return AccessDocument(
+        document_id=document.id,
+        title=document.title,
+        kind=document.kind,
+        source=shown_source(document),
+        group_ids=[group.id for group in document.groups],
+    )
+
+
+@router.get("/access", operation_id="getAccess")
+def get_access(
+    session: Annotated[Session, Depends(get_session)],
+    reader: Annotated[Reader, Depends(get_reader)],
+) -> AccessOverview:
+    """Groups, people and the groups of each document that has been read. The administrator
+    sees every one, including any no one can read, so that it can be given a group; anyone
+    else sees only the documents they may read."""
+    query = (
+        select(models.Document)
+        .where(models.Document.status == "ready")
+        .options(selectinload(models.Document.groups))
+    )
+    if not reader.is_admin:
+        query = query.where(visible_to(reader, models.Document.id))
     return AccessOverview(
-        groups=[AccessGroup(group_id=group_id, name=name) for group_id, name in _GROUPS],
-        people=[],
+        groups=_groups(session),
+        people=_people(session),
         documents=[
-            AccessDocument(
-                document_id=document.id,
-                title=document.title,
-                kind=document.kind,
-                source=shown_source(document),
-                group_ids=everyone,
-            )
-            for document in documents
+            _access_document(document)
+            for document in session.scalars(query.order_by(models.Document.title))
         ],
     )
+
+
+@router.put(
+    "/access/documents/{document_id}",
+    operation_id="setDocumentGroups",
+    responses={
+        status.HTTP_400_BAD_REQUEST: {"model": ApiError},
+        status.HTTP_404_NOT_FOUND: {"model": ApiError},
+        **_ADMIN_ONLY,
+    },
+)
+def set_groups(
+    document_id: uuid.UUID,
+    wanted: DocumentGroups,
+    session: Annotated[Session, Depends(get_session)],
+    _: Annotated[Reader, Depends(require_admin)],
+) -> AccessDocument:
+    """Choose which groups may read a document. It applies from the next question on."""
+    document = session.get(models.Document, document_id)
+    if document is None:
+        raise HTTPException(404, "No such document.")
+    if unknown := unknown_groups(session, wanted.group_ids):
+        raise HTTPException(400, f"No such group: {', '.join(unknown)}.")
+    set_document_groups(session, document_id, wanted.group_ids)
+    session.commit()
+    session.refresh(document)
+    return _access_document(document)
 
 
 @router.get(
     "/access/people/{person_id}/documents",
     operation_id="getSearchableDocuments",
-    responses={status.HTTP_404_NOT_FOUND: {"model": ApiError}},
+    responses={status.HTTP_404_NOT_FOUND: {"model": ApiError}, **_ADMIN_ONLY},
 )
-def get_searchable_documents(person_id: str) -> list[str]:
-    """People arrive with access control; until then there is no one to ask about."""
-    raise HTTPException(404, "No such person.")
+def get_searchable_documents(
+    person_id: str,
+    session: Annotated[Session, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    reader: Annotated[Reader, Depends(get_reader)],
+) -> list[str]:
+    """Ids of the documents a search by this person can return, worked out with the same test
+    the search uses. Anyone may ask about themselves; only the administrator about others."""
+    if person_id != reader.person_id and not reader.is_admin:
+        raise HTTPException(403, "Only an administrator can see what others can read.")
+    person = None if person_id == settings.service_person else find_reader(session, person_id)
+    if person is None:
+        raise HTTPException(404, "No such person.")
+    readable = session.scalars(
+        select(models.Document.id)
+        .where(models.Document.status == "ready", visible_to(person, models.Document.id))
+        .order_by(models.Document.title)
+    )
+    return [str(document_id) for document_id in readable]

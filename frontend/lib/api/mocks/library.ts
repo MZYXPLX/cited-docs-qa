@@ -22,6 +22,7 @@ const helpPage = (documentId: string, title: string, path: string) => ({
   source: `help.corvale.example/${path}`,
   addedAt: "2026-10-19T09:00:00Z",
   lastSyncedAt: SYNCED,
+  updatedAt: "2026-11-02T06:00:00Z" as string | null,
 });
 
 const records: LibraryDocument[] = [
@@ -32,6 +33,7 @@ const records: LibraryDocument[] = [
     sizeBytes: 1_887_000,
     addedAt: "2026-10-05T09:00:00Z",
     lastSyncedAt: "2026-11-30T09:12:00Z",
+    updatedAt: "2026-11-30T09:12:00Z",
     status: ready,
   },
   {
@@ -41,6 +43,7 @@ const records: LibraryDocument[] = [
     sizeBytes: 241_700,
     addedAt: "2026-10-05T09:00:00Z",
     lastSyncedAt: "2026-12-01T14:40:00Z",
+    updatedAt: "2026-10-05T09:00:00Z",
     status: ready,
   },
   {
@@ -50,6 +53,7 @@ const records: LibraryDocument[] = [
     sizeBytes: 421_900,
     addedAt: "2026-10-05T09:00:00Z",
     lastSyncedAt: "2026-11-18T10:05:00Z",
+    updatedAt: "2026-11-18T10:05:00Z",
     status: ready,
   },
   {
@@ -62,6 +66,7 @@ const records: LibraryDocument[] = [
     sizeBytes: 1_153_000,
     addedAt: "2026-10-12T11:30:00Z",
     lastSyncedAt: "2026-12-08T16:20:00Z",
+    updatedAt: "2026-11-21T15:00:00Z",
     status: ready,
   },
   {
@@ -98,6 +103,7 @@ const records: LibraryDocument[] = [
     chunkCount: null,
     sizeBytes: 5_800,
     lastSyncedAt: "2026-12-05T06:00:00Z",
+    updatedAt: null,
     status: { state: "failed", reason: "The address returned “page not found” at the last sync." },
   },
   {
@@ -110,6 +116,7 @@ const records: LibraryDocument[] = [
     sizeBytes: 22_600,
     addedAt: "2026-11-09T13:15:00Z",
     lastSyncedAt: "2026-12-10T11:30:00Z",
+    updatedAt: "2026-12-10T11:30:00Z",
     status: ready,
   },
   {
@@ -122,6 +129,7 @@ const records: LibraryDocument[] = [
     sizeBytes: 4_300,
     addedAt: "2026-11-23T08:45:00Z",
     lastSyncedAt: "2026-11-23T08:45:00Z",
+    updatedAt: "2026-11-23T08:45:00Z",
     status: ready,
   },
 ];
@@ -130,6 +138,7 @@ const source: HelpCentreSource = {
   sitemapUrl: "https://help.corvale.example/sitemap.xml",
   pagesFound: records.filter((record) => record.kind === "help-page").length,
   lastSyncedAt: SYNCED,
+  syncEveryMinutes: null,
 };
 
 /** A chunk already used by the Ask screen. */
@@ -297,7 +306,7 @@ export function currentSource(): HelpCentreSource {
 
 /** Puts a document in the library as "processing", then marks it ready. */
 function process(
-  document: Omit<LibraryDocument, "extent" | "chunkCount" | "lastSyncedAt" | "status">,
+  document: Omit<LibraryDocument, "extent" | "chunkCount" | "lastSyncedAt" | "updatedAt" | "status">,
   result: Pick<LibraryDocument, "extent" | "chunkCount">,
 ) {
   const record: LibraryDocument = {
@@ -305,6 +314,7 @@ function process(
     extent: null,
     chunkCount: null,
     lastSyncedAt: null,
+    updatedAt: null,
     status: { state: "processing" },
   };
   const existing = records.findIndex((other) => other.documentId === record.documentId);
@@ -312,7 +322,8 @@ function process(
   else records[existing] = record;
 
   setTimeout(() => {
-    Object.assign(record, result, { status: ready, lastSyncedAt: new Date().toISOString() });
+    const now = new Date().toISOString();
+    Object.assign(record, result, { status: ready, lastSyncedAt: now, updatedAt: now });
   }, PROCESSING_MS);
 }
 
@@ -326,14 +337,15 @@ export async function sync(): Promise<SyncResult> {
   // The first sync finds one page that has been published since the last one.
   const found = !records.some((record) => record.documentId === "help-winter");
   if (found) {
+    const { documentId, title, kind, source: address } = helpPage("help-winter", "Winter driving", "drivers/winter");
     process(
-      { ...helpPage("help-winter", "Winter driving", "drivers/winter"), sizeBytes: 5_100, addedAt: now },
+      { documentId, title, kind, source: address, sizeBytes: 5_100, addedAt: now },
       { extent: sections(2), chunkCount: 2 },
     );
     source.pagesFound += 1;
   }
   source.lastSyncedAt = now;
-  return { source: currentSource(), newPages: found ? 1 : 0 };
+  return { source: currentSource(), newPages: found ? 1 : 0, removedPages: 0 };
 }
 
 const UPLOAD_KINDS: Record<string, DocumentKind> = {

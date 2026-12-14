@@ -1,18 +1,57 @@
-"""The `documents`, `chunks` and `traces` tables. Migrations 0002 and 0003 create them; keep
-them in step."""
+"""The tables. Migrations 0002 to 0005 create them; keep them in step."""
 
 import uuid
 from datetime import datetime
 from typing import Any
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import BigInteger, Computed, DateTime, ForeignKey, Text, func, text
+from sqlalchemy import BigInteger, Column, Computed, DateTime, ForeignKey, Table, Text, func, text
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
 class Base(DeclarativeBase):
     type_annotation_map = {str: Text}
+
+
+# Who belongs to which group, and which groups may read each document (D16).
+person_groups = Table(
+    "person_groups",
+    Base.metadata,
+    Column("person_id", ForeignKey("people.id", ondelete="CASCADE"), primary_key=True),
+    Column("group_id", ForeignKey("groups.id", ondelete="CASCADE"), primary_key=True),
+)
+document_groups = Table(
+    "document_groups",
+    Base.metadata,
+    Column("document_id", ForeignKey("documents.id", ondelete="CASCADE"), primary_key=True),
+    Column("group_id", ForeignKey("groups.id", ondelete="CASCADE"), primary_key=True),
+)
+
+
+class Group(Base):
+    __tablename__ = "groups"
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    name: Mapped[str]
+    position: Mapped[int]  # the order groups are listed in
+
+
+class Person(Base):
+    """A demo person (D12): there is no sign-in, so this says whose access applies, not who
+    someone is."""
+
+    __tablename__ = "people"
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    name: Mapped[str]
+    is_admin: Mapped[bool] = mapped_column(default=False)
+    is_service: Mapped[bool] = mapped_column(default=False)  # the eval and the command line
+    slack_user_id: Mapped[str | None] = mapped_column(unique=True)
+
+    groups: Mapped[list[Group]] = relationship(
+        secondary=person_groups, order_by=Group.position, lazy="selectin"
+    )
 
 
 class Document(Base):
@@ -36,10 +75,16 @@ class Document(Base):
     status: Mapped[str]  # ready, processing or failed
     status_reason: Mapped[str | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
-    synced_at: Mapped[datetime | None]
+    synced_at: Mapped[datetime | None]  # last read, changed or not
+    updated_at: Mapped[datetime | None]  # when the text last changed
+    # The folder or sitemap the document was last listed in; null for uploads and single files.
+    origin: Mapped[str | None]
 
     chunks: Mapped[list["Chunk"]] = relationship(
         back_populates="document", order_by="Chunk.ordinal", passive_deletes=True
+    )
+    groups: Mapped[list[Group]] = relationship(
+        secondary=document_groups, order_by=Group.position, passive_deletes=True
     )
 
 
@@ -75,6 +120,8 @@ class Trace(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     question: Mapped[str]
     channel: Mapped[str]  # web, slack, cli or eval
+    # Who asked; null for a Slack user who is not one of the people.
+    person_id: Mapped[str | None] = mapped_column(ForeignKey("people.id", ondelete="SET NULL"))
     outcome: Mapped[str]  # answered, unknown or error
     model: Mapped[str | None]
     embedding_model: Mapped[str]

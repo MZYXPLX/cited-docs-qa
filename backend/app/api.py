@@ -11,10 +11,11 @@ from typing import Annotated, Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, select, true
 from sqlalchemy.orm import Session
 
 from app import answer_settings
+from app.access import Reader, get_reader, visible_to
 from app.answer import AnswerPipeline, UnknownModel, build_pipeline
 from app.api_library import shown_source
 from app.claude import ClaudeError
@@ -63,13 +64,18 @@ def get_pipeline() -> AnswerPipeline:
 
 
 @router.post("/ask", operation_id="ask", response_model=AskResult, responses=_ASK_ERRORS)
-def ask(request: AskRequest, pipeline: Annotated[AnswerPipeline, Depends(get_pipeline)]) -> Any:
-    """A cited answer, or "I don't know" with the closest passages."""
+def ask(
+    request: AskRequest,
+    pipeline: Annotated[AnswerPipeline, Depends(get_pipeline)],
+    reader: Annotated[Reader, Depends(get_reader)],
+) -> Any:
+    """A cited answer, or "I don't know" with the closest passages, from the documents the
+    person may read."""
     with Session(pipeline.engine) as session:
         tuning = answer_settings.current(session, pipeline.settings, pipeline.embedder.model)
     try:
         return pipeline.ask(
-            request.question, channel="web", model=request.model, tuning=tuning
+            request.question, channel="web", reader=reader, model=request.model, tuning=tuning
         ).result
     except UnknownModel as error:
         raise HTTPException(400, str(error)) from error
@@ -87,11 +93,16 @@ def ask(request: AskRequest, pipeline: Annotated[AnswerPipeline, Depends(get_pip
     responses=_NOT_FOUND,
 )
 def get_source_passage(
-    chunk_id: uuid.UUID, session: Annotated[Session, Depends(get_session)]
+    chunk_id: uuid.UUID,
+    session: Annotated[Session, Depends(get_session)],
+    reader: Annotated[Reader, Depends(get_reader)],
 ) -> SourcePassage:
-    """One passage with the text around it, for reading a quote in context."""
+    """One passage with the text around it, for reading a quote in context. A passage the
+    person may not read is not found, as if it did not exist."""
     row = session.execute(
-        select(Chunk, Document).join(Chunk.document).where(Chunk.id == chunk_id)
+        select(Chunk, Document)
+        .join(Chunk.document)
+        .where(Chunk.id == chunk_id, visible_to(reader, Document.id))
     ).first()
     if row is None:
         raise HTTPException(404, "No such passage. Its document may have changed since.")
@@ -140,18 +151,26 @@ def get_zone(
         raise HTTPException(400, "Unknown time zone.") from error
 
 
+def _readable(reader: Reader) -> ColumnElement[bool]:
+    """The traces a person may look at: their own, or every one for the administrator."""
+    return true() if reader.is_admin else Trace.person_id == reader.person_id
+
+
 @router.get("/traces", operation_id="listTraces")
 def list_traces(
     session: Annotated[Session, Depends(get_session)],
     zone: Annotated[ZoneInfo, Depends(get_zone)],
+    reader: Annotated[Reader, Depends(get_reader)],
     period: TracePeriod | None = None,
     channel: Annotated[
         Channel | None, Query(description="Leave out for every channel but eval.")
     ] = None,
     limit: Annotated[int, Query(ge=1, le=1000)] = 200,
 ) -> list[TraceRecord]:
-    """Questions asked, newest first. Times are UTC."""
+    """Questions asked, newest first: the person's own, or everyone's for the administrator.
+    Times are UTC."""
     query = select(Trace).order_by(Trace.created_at.desc(), Trace.id).limit(limit)
+    query = query.where(_readable(reader))
     query = query.where(Trace.channel == channel if channel else Trace.channel != "eval")
     if period:
         query = query.where(Trace.created_at >= since(period, zone, datetime.now(UTC)))
@@ -163,12 +182,18 @@ def list_traces(
 def get_trace_summary(
     session: Annotated[Session, Depends(get_session)],
     zone: Annotated[ZoneInfo, Depends(get_zone)],
+    reader: Annotated[Reader, Depends(get_reader)],
     period: TracePeriod,
 ) -> TraceStats:
-    """Totals and latency over a period, for every channel but eval."""
+    """Totals and latency over a period, for every channel but eval, over the traces the
+    person may look at."""
     now = datetime.now(UTC)
     traces = session.scalars(
-        select(Trace).where(Trace.channel != "eval", Trace.created_at >= since(period, zone, now))
+        select(Trace).where(
+            _readable(reader),
+            Trace.channel != "eval",
+            Trace.created_at >= since(period, zone, now),
+        )
     )
     asked = []
     for trace in traces:
@@ -186,19 +211,48 @@ def get_trace_summary(
 
 @router.get("/traces/{trace_id}", operation_id="getTrace", responses=_NOT_FOUND)
 def get_trace(
-    trace_id: uuid.UUID, session: Annotated[Session, Depends(get_session)]
+    trace_id: uuid.UUID,
+    session: Annotated[Session, Depends(get_session)],
+    reader: Annotated[Reader, Depends(get_reader)],
 ) -> TraceDetail:
-    trace = session.get(Trace, trace_id)
+    """One trace. Another person's is not found, unless the administrator asks."""
+    trace = session.scalar(select(Trace).where(Trace.id == trace_id, _readable(reader)))
     if trace is None:
         raise HTTPException(404, "No such trace.")
     return TraceDetail(
         **_record(trace),
         stages=[_stage(trace, stage) for stage in STAGES],
-        retrieved=[
-            RetrievedChunk(rank=rank, **entry)
-            for rank, entry in enumerate(trace.retrieved_chunks, start=1)
-        ],
+        retrieved=_retrieved(session, reader, trace),
     )
+
+
+def _retrieved(session: Session, reader: Reader, trace: Trace) -> list[RetrievedChunk]:
+    """The passages the trace kept, without those from documents the person can no longer
+    read: groups may have changed since. The administrator sees every one."""
+    entries = list(enumerate(trace.retrieved_chunks, start=1))
+    if not reader.is_admin:
+        mentioned = {entry.get("document_id") for _, entry in entries}
+        readable = {
+            str(document_id)
+            for document_id in session.scalars(
+                select(Document.id).where(
+                    Document.id.in_([uuid.UUID(d) for d in mentioned if d]),
+                    visible_to(reader, Document.id),
+                )
+            )
+        }
+        entries = [(rank, e) for rank, e in entries if e.get("document_id") in readable]
+    return [
+        RetrievedChunk(
+            rank=rank,
+            chunk_id=entry["chunk_id"],
+            document_title=entry["document_title"],
+            page=entry["page"],
+            heading=entry["heading"],
+            cited=entry["cited"],
+        )
+        for rank, entry in entries
+    ]
 
 
 def _record(trace: Trace) -> dict[str, Any]:

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { DemoPersonMenu } from "./demo-person-menu";
 import { ThemeMenu } from "./theme-menu";
 
 const SECTIONS = [
@@ -50,7 +51,8 @@ export function AppHeader() {
           </ul>
         </nav>
 
-        <div className="self-center md:ml-auto">
+        <div className="flex items-center gap-1 self-center md:ml-auto">
+          <DemoPersonMenu />
           <ThemeMenu />
         </div>
       </div>

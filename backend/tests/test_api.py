@@ -4,7 +4,7 @@ import uuid
 from collections.abc import Iterator
 
 import pytest
-from conftest import FIXTURES, using_database
+from conftest import FIXTURES, SERVICE, using_database
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from sqlalchemy import URL, Engine
@@ -159,7 +159,7 @@ def test_traces_are_listed_newest_first_and_read_one_by_one(
 ) -> None:
     ask(client, QUESTION)
     ask(client, "Which volcano erupted on Jupiter's moon?")
-    pipeline.ask(QUESTION, channel="eval")
+    pipeline.ask(QUESTION, channel="eval", reader=SERVICE)
 
     listed = client.get("/traces").json()
 
@@ -176,7 +176,10 @@ def test_traces_are_listed_newest_first_and_read_one_by_one(
         "costUsd",
         "latencyMs",
     }
-    assert len(client.get("/traces", params={"channel": "eval"}).json()) == 1
+    # The eval's traces are the service person's, which only the administrator sees.
+    assert client.get("/traces", params={"channel": "eval"}).json() == []
+    admin = {"X-Demo-Person": "mei"}
+    assert len(client.get("/traces", params={"channel": "eval"}, headers=admin).json()) == 1
     assert len(client.get("/traces", params={"period": "today"}).json()) == 2
     assert len(client.get("/traces", params={"limit": 1}).json()) == 1
     assert client.get("/traces", params={"period": "1y"}).status_code == 422

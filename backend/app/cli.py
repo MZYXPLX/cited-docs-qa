@@ -1,5 +1,5 @@
-"""The `cited` command: ingest documents, search them, ask questions, run the Slack bot and the
-eval, and fetch the sample corpus."""
+"""The `cited` command: ingest documents, search them, ask questions, list the demo people, run
+the Slack bot and the eval, and fetch the sample corpus."""
 
 import argparse
 import logging
@@ -12,7 +12,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import OperationalError, ProgrammingError
 from sqlalchemy.orm import Session
 
-from app import answer_settings, corpus, evaluation, slack_bot
+from app import access, answer_settings, corpus, evaluation, slack_bot
 from app.answer import build_pipeline
 from app.claude import ClaudeError
 from app.config import Settings, get_settings
@@ -21,7 +21,7 @@ from app.db import get_engine
 from app.embeddings import EmbeddingError, get_embedder
 from app.ingest import Ingestor, ingest_path, ingest_sitemap
 from app.loaders import LoaderError
-from app.models import Chunk, Document
+from app.models import Chunk, Document, Group, Person
 from app.schemas import Answer, Passage
 from app.search import Hit, hybrid_search
 
@@ -39,15 +39,17 @@ def main(argv: list[str] | None = None) -> int:
             return _fetch(settings, args.dir, args.accept_changes)
         settings = _settings(args)
         if args.command == "ingest":
-            return _ingest(settings, args.target, args.max_pages, args.prefix)
+            return _ingest(settings, args.target, args.max_pages, args.prefix, args.groups)
         if args.command == "search":
-            return _search(settings, args.question, args.k or settings.search_top_k)
+            return _search(settings, args.question, args.k or settings.search_top_k, args.person)
         if args.command == "ask":
-            return _ask(settings, args.question, args.model, args.fake)
+            return _ask(settings, args.question, args.model, args.fake, args.person)
         if args.command == "slack":
             return _slack(settings, args.fake)
         if args.command == "eval":
             return _eval(settings, args)
+        if args.command == "people":
+            return _people(args.link)
         return _stats()
     except ValidationError as error:
         fields = ", ".join(
@@ -82,18 +84,38 @@ def _parser() -> argparse.ArgumentParser:
     )
     commands = parser.add_subparsers(dest="command", required=True)
 
-    ingest = commands.add_parser("ingest", help="add or update documents")
+    ingest = commands.add_parser(
+        "ingest",
+        help="add or update documents; a folder or sitemap read again removes what it no "
+        "longer lists",
+    )
     ingest.add_argument("target", help="a file, a folder or the address of a sitemap")
     ingest.add_argument("--max-pages", type=int, help="most pages to read from a sitemap")
     ingest.add_argument("--prefix", help="only sitemap pages whose path starts with this")
+    ingest.add_argument(
+        "--group",
+        action="append",
+        dest="groups",
+        metavar="GROUP",
+        help="a group that may read the documents; repeat for more. Without it, new documents "
+        "join 'everyone' and others keep their groups",
+    )
 
+    as_person = {
+        "dest": "person",
+        "metavar": "PERSON",
+        "help": "search with this person's access (see: cited people); by default, the service "
+        "person's, which reads every document that has a group",
+    }
     search = commands.add_parser("search", help="find the passages closest to a question")
     search.add_argument("question")
     search.add_argument("-k", type=int, help="number of passages")
+    search.add_argument("--as", **as_person)
 
     ask = commands.add_parser("ask", help="answer a question, with citations")
     ask.add_argument("question")
     ask.add_argument("--model", help="the answer model, if not the default")
+    ask.add_argument("--as", **as_person)
     ask.add_argument(
         "--fake",
         action="store_true",
@@ -101,6 +123,14 @@ def _parser() -> argparse.ArgumentParser:
     )
 
     commands.add_parser("stats", help="what is in the library")
+
+    people = commands.add_parser("people", help="the demo people, their groups and Slack links")
+    people.add_argument(
+        "--link",
+        nargs=2,
+        metavar=("PERSON", "SLACK_USER_ID"),
+        help="answer this Slack user with this person's access",
+    )
 
     slack = commands.add_parser("slack", help="run the Slack bot until stopped")
     slack.add_argument(
@@ -147,10 +177,21 @@ def _fail(message: str) -> int:
 # Ingest
 
 
-def _ingest(settings: Settings, target: str, max_pages: int | None, prefix: str | None) -> int:
+def _ingest(
+    settings: Settings,
+    target: str,
+    max_pages: int | None,
+    prefix: str | None,
+    groups: list[str] | None,
+) -> int:
     if prefix and not prefix.startswith("/"):
         # Git Bash on Windows rewrites a leading "/" into a folder path.
         return _fail(f"--prefix must be a path starting with '/', not '{prefix}'.")
+    if groups:
+        with Session(get_engine()) as session:
+            if unknown := access.unknown_groups(session, groups):
+                known = ", ".join(access.group_ids(session))
+                return _fail(f"No such group: {', '.join(unknown)}. The groups are: {known}.")
     ingestor = Ingestor(get_engine(), get_embedder(settings), settings)
     if target.startswith(("http://", "https://")):
         outcomes = ingest_sitemap(
@@ -159,9 +200,10 @@ def _ingest(settings: Settings, target: str, max_pages: int | None, prefix: str 
             target,
             max_pages=max_pages or settings.crawler_max_pages,
             prefix=prefix,
+            groups=groups,
         )
     else:
-        outcomes = ingest_path(ingestor, Path(target))
+        outcomes = ingest_path(ingestor, Path(target), groups=groups)
 
     counts: Counter[str] = Counter()
     tokens = 0
@@ -174,7 +216,8 @@ def _ingest(settings: Settings, target: str, max_pages: int | None, prefix: str 
 
     if not counts:
         return _fail(f"Nothing to ingest at {target}.")
-    summary = ", ".join(f"{counts[s]} {s}" for s in ("added", "updated", "unchanged", "failed"))
+    statuses = ("added", "updated", "unchanged", "failed", "removed")
+    summary = ", ".join(f"{counts[s]} {s}" for s in statuses)
     print(f"\n{summary}. Embedding tokens: {tokens}.")
     return 1 if counts["failed"] else 0
 
@@ -182,7 +225,16 @@ def _ingest(settings: Settings, target: str, max_pages: int | None, prefix: str 
 # Search and stats
 
 
-def _search(settings: Settings, question: str, limit: int) -> int:
+def _reader(session: Session, settings: Settings, person: str | None) -> access.Reader:
+    if person is None:
+        return access.service_reader(session, settings)
+    reader = access.find_reader(session, person)
+    if reader is None:
+        raise ValueError(f"There is no person '{person}'. See: uv run cited people")
+    return reader
+
+
+def _search(settings: Settings, question: str, limit: int, person: str | None) -> int:
     if not question.strip() or limit < 1:
         return _fail("Give a question, and -k of at least 1.")
     embedder = get_embedder(settings)
@@ -191,6 +243,7 @@ def _search(settings: Settings, question: str, limit: int) -> int:
             session,
             embedder,
             question,
+            reader=_reader(session, settings, person),
             limit=limit,
             candidates=max(settings.search_candidates, limit),
             rrf_k=settings.rrf_k,
@@ -264,7 +317,9 @@ def _stats() -> int:
 # Ask
 
 
-def _ask(settings: Settings, question: str, model: str | None, fake: bool) -> int:
+def _ask(
+    settings: Settings, question: str, model: str | None, fake: bool, person: str | None
+) -> int:
     if not question.strip():
         return _fail("Give a question.")
     if fake:
@@ -272,7 +327,8 @@ def _ask(settings: Settings, question: str, model: str | None, fake: bool) -> in
     pipeline = build_pipeline(get_engine(), settings)
     with Session(pipeline.engine) as session:
         tuning = answer_settings.current(session, settings, pipeline.embedder.model)
-    outcome = pipeline.ask(question, channel="cli", model=model, tuning=tuning)
+        reader = _reader(session, settings, person)
+    outcome = pipeline.ask(question, channel="cli", reader=reader, model=model, tuning=tuning)
     reply = outcome.result
 
     if isinstance(reply, Answer):
@@ -307,6 +363,37 @@ def _print_passage(label: str, passage: Passage, hits: list[Hit]) -> None:
     print(f'    "{" ".join(passage.quote.split())}"')
     hit = next(hit for hit in hits if hit.chunk_id == passage.chunk_id)
     print(f"    {hit.url or hit.source}")
+
+
+# People
+
+
+def _people(link: list[str] | None) -> int:
+    with Session(get_engine()) as session:
+        if link:
+            person_id, slack_user_id = link
+            person = session.get(Person, person_id)
+            if person is None or person.is_service:
+                return _fail(f"There is no demo person '{person_id}'.")
+            # A Slack user answers to one person at most.
+            for other in session.scalars(
+                select(Person).where(Person.slack_user_id == slack_user_id)
+            ):
+                other.slack_user_id = None
+            session.flush()
+            person.slack_user_id = slack_user_id
+            session.commit()
+            print(f"Slack user {slack_user_id} now asks as {person.name}.\n")
+
+        names = {group.id: group.name for group in session.scalars(select(Group))}
+        for person in session.scalars(select(Person).order_by(Person.is_service, Person.name)):
+            role = "service" if person.is_service else "admin" if person.is_admin else ""
+            print(f"{person.id:<8} {person.name}" + (f" ({role})" if role else ""))
+            print(f"         groups: {', '.join(names[g.id] for g in person.groups) or 'none'}")
+            if person.slack_user_id:
+                print(f"         Slack user: {person.slack_user_id}")
+    print("\nA Slack user who is not linked to anyone reads what 'Everyone' may read.")
+    return 0
 
 
 # Slack

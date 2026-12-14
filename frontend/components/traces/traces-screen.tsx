@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { duration, usd } from "@/components/ask/format";
 import { date, message } from "@/components/documents/format";
+import { useDemoPerson } from "@/components/shell/demo-person";
 import { Segmented } from "@/components/shell/segmented";
 import { Stat, StatGrid } from "@/components/shell/stats";
 import {
@@ -30,6 +31,7 @@ interface Loaded {
 }
 
 export function TracesScreen() {
+  const { person } = useDemoPerson();
   const [period, setPeriod] = useState<TracePeriod>("7d");
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -63,6 +65,11 @@ export function TracesScreen() {
       <main className="@container mx-auto max-w-board px-4 pt-8 pb-20 md:px-6 md:pt-14">
         <h1 className="font-serif text-display md:text-display-lg">Traces</h1>
         <p className="mt-3 text-body text-ink-muted">What every question cost and how long it took.</p>
+        {person && !person.isAdmin && (
+          <p className="mt-2 text-ui text-ink-muted">
+            Only your own questions, as {person.name}. The administrator sees everyone&rsquo;s.
+          </p>
+        )}
         {usingSampleData && (
           <p className="mt-2 text-ui text-ink-muted">
             Sample data: these questions and timings are invented

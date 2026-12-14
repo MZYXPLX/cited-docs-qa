@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
+from app.access import Reader
 from app.answerer import Answerer, DraftStatus, get_answerer
 from app.citations import QuoteCheck, best_sentence, check_sentences, utf16_offset
 from app.config import Settings
@@ -69,6 +70,7 @@ class _Run:
 
     question: str
     channel: Channel
+    reader: Reader
     top_k: int
     ms: dict[Stage, float] = field(default_factory=lambda: dict.fromkeys(STAGES, 0.0))
     cost: dict[Stage, float] = field(default_factory=lambda: dict.fromkeys(STAGES, 0.0))
@@ -135,11 +137,13 @@ class AnswerPipeline:
         question: str,
         *,
         channel: Channel,
+        reader: Reader,
         model: str | None = None,
         depth: int = 0,
         tuning: Tuning | None = None,
     ) -> Outcome:
-        """`depth` retrieves further than the model reads, to see where a passage ranked."""
+        """`reader` is whose access the search runs with. `depth` retrieves further than the
+        model reads, to see where a passage ranked."""
         settings = self.settings
         tuning = tuning or self.default_tuning()
         model = model or tuning.model
@@ -147,7 +151,7 @@ class AnswerPipeline:
             offered = ", ".join(settings.answer_models)
             raise UnknownModel(f"Unknown model '{model}'. Choose one of: {offered}.")
 
-        run = _Run(question=question.strip(), channel=channel, top_k=tuning.top_k)
+        run = _Run(question=question.strip(), channel=channel, reader=reader, top_k=tuning.top_k)
         try:
             result = self._reply(run, model, tuning, max(depth, tuning.top_k))
         except Exception:
@@ -182,6 +186,7 @@ class AnswerPipeline:
                 session,
                 embedded,
                 run.question,
+                reader=run.reader,
                 model=self.embedder.model,
                 limit=depth,
                 candidates=max(settings.search_candidates, depth),
@@ -253,6 +258,7 @@ class AnswerPipeline:
         trace = Trace(
             question=run.question,
             channel=run.channel,
+            person_id=run.reader.person_id,
             outcome=outcome,
             model=run.model,
             embedding_model=self.embedder.model,
@@ -286,9 +292,12 @@ def _passage(hit: Hit, start: int, end: int) -> Passage:
 
 
 def _retrieved(hits: Sequence[Hit], cited: set[uuid.UUID | None]) -> list[dict]:
+    """What the trace keeps of each passage the model read. The document id lets the trace be
+    shown later without the passages its reader can no longer see."""
     return [
         {
             "chunk_id": str(hit.chunk_id),
+            "document_id": str(hit.document_id),
             "document_title": hit.title,
             "page": hit.page,
             "heading": hit.heading,

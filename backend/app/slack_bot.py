@@ -21,6 +21,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app import answer_settings
+from app.access import slack_reader
 from app.answer import AnswerPipeline, Tuning, build_pipeline
 from app.claude import ClaudeError
 from app.config import Settings
@@ -90,18 +91,23 @@ class Assistant:
         placeholder = client.chat_postMessage(
             channel=channel, thread_ts=thread, **notice(SEARCHING)
         )
-        reply = self.reply(question)
+        reply = self.reply(question, event.get("user"))
         try:
             client.chat_update(channel=channel, ts=placeholder["ts"], **reply)
         except SlackApiError:
             logger.exception("Slack would not take the reply")
             client.chat_update(channel=channel, ts=placeholder["ts"], **notice(FAILED))
 
-    def reply(self, question: str) -> Message:
-        """The message that answers one question. It does not raise: a failure is said plainly
-        here and logged in full on the server."""
+    def reply(self, question: str, slack_user_id: str | None) -> Message:
+        """The message that answers one question, from the documents the asker may read: those
+        of the demo person their Slack user id is linked to, or else "Everyone" alone (D12).
+        It does not raise: a failure is said plainly here and logged in full on the server."""
         try:
-            outcome = self.pipeline.ask(question, channel="slack", tuning=self.tuning())
+            with Session(self.pipeline.engine) as session:
+                reader = slack_reader(session, slack_user_id)
+            outcome = self.pipeline.ask(
+                question, channel="slack", reader=reader, tuning=self.tuning()
+            )
             result = outcome.result
             render = answer_message if result.status == "answered" else unknown_message
             return render(result, outcome.hits, self.pipeline.settings.web_base_url)

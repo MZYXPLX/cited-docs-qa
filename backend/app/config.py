@@ -111,7 +111,14 @@ class Settings(BaseSettings):
     # that start with it.
     help_centre_sitemap_url: str | None = None
     help_centre_prefix: str | None = None
+    # Sync the help centre again every so many minutes while the API runs. 0 turns it off.
+    help_centre_sync_minutes: int = Field(default=0, ge=0)
     eval_reports_dir: Path | None = None  # when empty, evals/reports in this repository
+
+    # Access (D12, D16). There is no sign-in: the web page names a demo person and asks as
+    # this one when it names none. The eval and the command line ask as the service person.
+    demo_person: str = "sam"
+    service_person: str = "eval"
 
     # For `cited slack`: the bot token (xoxb-) and the app-level token (xapp-). The Settings
     # screen says whether they are set.

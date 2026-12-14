@@ -6,6 +6,12 @@ import { count } from "@/components/ask/format";
 import { getSource, syncSource, type HelpCentreSource } from "@/lib/api";
 import { dateTime, message } from "./format";
 
+/** "every 30 minutes", "every hour", "every 6 hours". */
+function every(minutes: number) {
+  if (minutes % 60 !== 0) return `every ${count(minutes, "minute")}`;
+  return minutes === 60 ? "every hour" : `every ${count(minutes / 60, "hour")}`;
+}
+
 export function HelpCentre({ onSynced }: { onSynced: () => void }) {
   const [source, setSource] = useState<HelpCentreSource | null>(null);
   const [syncing, setSyncing] = useState(false);
@@ -23,7 +29,10 @@ export function HelpCentre({ onSynced }: { onSynced: () => void }) {
     try {
       const result = await syncSource();
       setSource(result.source);
-      setNote(result.newPages > 0 ? `Synced. ${count(result.newPages, "new page")}.` : "Synced. No new pages.");
+      const found = result.newPages > 0 ? `${count(result.newPages, "new page")}.` : "No new pages.";
+      // Pages gone from the sitemap are taken out of the library, and their passages with them.
+      const removed = result.removedPages > 0 ? ` ${count(result.removedPages, "page")} gone from the site, removed.` : "";
+      setNote(`Synced. ${found}${removed}`);
       onSynced();
     } catch (error) {
       setNote(`The sync did not finish. ${message(error)}`);
@@ -50,6 +59,12 @@ export function HelpCentre({ onSynced }: { onSynced: () => void }) {
                 <dt>synced</dt>
                 <dd>{source.lastSyncedAt ? dateTime(source.lastSyncedAt) : "never"}</dd>
               </div>
+              {source.syncEveryMinutes && (
+                <div className="flex gap-1.5">
+                  <dt>again</dt>
+                  <dd>{every(source.syncEveryMinutes)}</dd>
+                </div>
+              )}
             </div>
           )}
         </dl>

@@ -1,12 +1,14 @@
 // What the screens can ask for. `./mocks` and `./http` both do all of it. The data types come
 // from the API's schema (./types.ts, generated); only what exists on this side alone is here.
 import type {
+  AccessDocument,
   AccessOverview,
   AnswerSettings,
   AnswerSettingsOverview,
   AskOverview,
   AskResult,
   Connections,
+  DemoPeople,
   DocumentChunk,
   EvalQuestionDetail,
   EvalRun,
@@ -29,7 +31,7 @@ export type UploadUpdate = { index: number } & (
 );
 
 /** How a finished sync of the help centre went. */
-export type SyncResult = Pick<SyncStatus, "source" | "newPages">;
+export type SyncResult = Pick<SyncStatus, "source" | "newPages" | "removedPages">;
 
 export interface ApiClient {
   getAskOverview(): Promise<AskOverview>;
@@ -53,8 +55,14 @@ export interface ApiClient {
   getAnswerSettings(): Promise<AnswerSettingsOverview>;
   /** Resolves with the settings as stored. */
   saveAnswerSettings(settings: AnswerSettings): Promise<AnswerSettings>;
+  /** Groups, people and documents: every document for the administrator, else those the person
+   * may read. */
   getAccess(): Promise<AccessOverview>;
+  /** Administrator only. Resolves with the document as stored. */
+  setDocumentGroups(documentId: string, groupIds: string[]): Promise<AccessDocument>;
   /** Ids of the documents a search by this person can return. */
   getSearchableDocuments(personId: string): Promise<string[]>;
+  /** The demo people the switcher offers (D12): not accounts, and no sign-in. */
+  listPeople(): Promise<DemoPeople>;
   getConnections(): Promise<Connections>;
 }

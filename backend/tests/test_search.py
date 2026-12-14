@@ -1,4 +1,4 @@
-from conftest import FIXTURES, make_pdf
+from conftest import FIXTURES, SERVICE, make_pdf
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
@@ -41,7 +41,9 @@ def fill_library(engine: Engine, settings: Settings) -> FakeEmbedder:
 
 def search(engine: Engine, embedder: FakeEmbedder, question: str, limit: int = 3) -> SearchResult:
     with Session(engine) as session:
-        return hybrid_search(session, embedder, question, limit=limit, candidates=20, rrf_k=60)
+        return hybrid_search(
+            session, embedder, question, reader=SERVICE, limit=limit, candidates=20, rrf_k=60
+        )
 
 
 def test_hybrid_search_finds_the_passage_that_answers(engine: Engine, settings: Settings) -> None:

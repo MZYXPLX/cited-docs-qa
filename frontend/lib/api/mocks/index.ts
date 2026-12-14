@@ -5,7 +5,16 @@ import { evalQuestion, evalRun, evalRuns } from "./evals";
 import { currentSource, listRecords, openingChunks, sync, uploadOne } from "./library";
 import { tokens, traceSummary } from "./models";
 import { preparedResults } from "./results";
-import { access, answerSettings, connections, searchable, storeSettings } from "./settings";
+import {
+  access,
+  answerSettings,
+  canRead,
+  connections,
+  demoPeople,
+  searchable,
+  storeDocumentGroups,
+  storeSettings,
+} from "./settings";
 import { findTrace, traceStats, tracesIn } from "./traces";
 
 /** Long enough to see the searching state. */
@@ -49,7 +58,9 @@ export const api: ApiClient = {
     return {
       organisation,
       // Only documents that have been read can be quoted.
-      documents: listRecords().filter((document) => document.status.state === "ready"),
+      documents: listRecords().filter(
+        (document) => document.status.state === "ready" && canRead(document.documentId),
+      ),
       exampleQuestions: preparedResults.map(({ id, result }) => ({ id, text: result.question.text })),
     };
   },
@@ -79,7 +90,7 @@ export const api: ApiClient = {
   },
 
   async listDocuments() {
-    return listRecords();
+    return listRecords().filter((document) => canRead(document.documentId));
   },
 
   async getFirstChunks(documentId) {
@@ -137,9 +148,18 @@ export const api: ApiClient = {
     return access();
   },
 
+  async setDocumentGroups(documentId, groupIds) {
+    await wait(SAVE_DELAY_MS);
+    return storeDocumentGroups(documentId, groupIds);
+  },
+
   async getSearchableDocuments(personId) {
     await wait(PASSAGE_DELAY_MS);
     return searchable(personId);
+  },
+
+  async listPeople() {
+    return demoPeople();
   },
 
   async getConnections() {

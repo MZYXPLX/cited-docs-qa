@@ -2,6 +2,7 @@
 // `api` is the check that none is missing, since the file would not type-check without it.
 import type { ApiClient, UploadUpdate } from "./client";
 import { NotFoundError } from "./errors";
+import { personHeader } from "./person";
 import type { SyncStatus, TracePeriod } from "./types";
 
 const BASE = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/+$/, "");
@@ -21,12 +22,14 @@ function problem(status: number, body: string) {
   return `The answering service could not do that (status ${status}).`;
 }
 
-/** `gone` lists the statuses that mean the thing asked for is not there. */
-async function request<T>(path: string, init?: RequestInit, gone = [404]): Promise<T> {
+/** `gone` lists the statuses that mean the thing asked for is not there. Every request names the
+ * demo person the page asks as. */
+async function request<T>(path: string, init: RequestInit = {}, gone = [404]): Promise<T> {
   let response: Response;
   let body: string;
   try {
-    response = await fetch(BASE + path, { cache: "no-store", ...init });
+    const headers = { ...personHeader(), ...(init.headers as Record<string, string> | undefined) };
+    response = await fetch(BASE + path, { cache: "no-store", ...init, headers });
     body = await response.text();
   } catch {
     throw new Error(UNREACHABLE);
@@ -72,6 +75,7 @@ function upload(file: File, index: number, onUpdate: (update: UploadUpdate) => v
     const form = new FormData();
     form.append("file", file);
     call.open("POST", `${BASE}/documents`);
+    for (const [name, value] of Object.entries(personHeader())) call.setRequestHeader(name, value);
     call.send(form);
   });
 }
@@ -96,7 +100,7 @@ export const api: ApiClient = {
     }
     // "idle" here means the API restarted while it was reading.
     if (sync.state !== "done") throw new Error(sync.reason ?? "The sync stopped. Try again.");
-    return { source: sync.source, newPages: sync.newPages };
+    return { source: sync.source, newPages: sync.newPages, removedPages: sync.removedPages };
   },
 
   listEvalRuns: () => request("/eval/runs"),
@@ -110,6 +114,9 @@ export const api: ApiClient = {
   getAnswerSettings: () => request("/settings"),
   saveAnswerSettings: (settings) => send("PUT", "/settings", settings),
   getAccess: () => request("/access"),
+  setDocumentGroups: (documentId, groupIds) =>
+    send("PUT", `/access/documents/${id(documentId)}`, { groupIds }),
   getSearchableDocuments: (personId) => request(`/access/people/${id(personId)}/documents`),
+  listPeople: () => request("/people"),
   getConnections: () => request("/connections"),
 };
