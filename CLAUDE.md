@@ -8,7 +8,7 @@ Records (PM-owned; workers read, never edit): `docs/STATUS.md`, `docs/DECISIONS.
 
 - `backend/`: Python 3.12, FastAPI, uv, pytest, ruff. Ingest (PDF with page numbers, Markdown/HTML, help-centre sitemap crawl), chunking, Voyage AI embeddings, Postgres 16 + pgvector, hybrid retrieval (vector + full-text, merged with RRF), answers from Claude, tracing, eval runner, Slack bot (Bolt, Socket Mode).
 - `frontend/`: Next.js (App Router) + React + TypeScript, Tailwind, Radix primitives. API types generated from FastAPI's OpenAPI schema; never hand-written.
-- `docker-compose.yml`: Postgres + pgvector for local dev and CI.
+- `docker-compose.yml`: Postgres + pgvector (host port 5433) and the API, for local dev. CI uses a Postgres service container instead.
 - `evals/`: fixed question set (answerable and unanswerable) and reports.
 
 ## Rules
@@ -18,7 +18,7 @@ Records (PM-owned; workers read, never edit): `docs/STATUS.md`, `docs/DECISIONS.
 3. **Access filtering happens inside the SQL query**, never after retrieval (M4).
 4. **Every question is traced**: tokens, cost and latency per stage (embed, retrieve, generate, check) in the `traces` table.
 5. **Evals are the scoreboard.** Changes to retrieval, prompts or chunking must be run against the eval set and the numbers reported in the PR.
-6. **Frontend reads data through one data layer** (`frontend/lib/api`). Mock data exists only behind a dev flag, so swapping to the real API changes no screen.
+6. **Frontend reads data through one data layer** (`frontend/lib/api`). Mock data exists only behind a dev flag, so swapping to the real API changes no screen. Until the API exists (S1), types live by hand in `frontend/lib/api/types.ts` only; M3 replaces that file with generated types.
 7. **Secrets** live in `.env` (gitignored) and the host's secret store. Never commit or print keys. `.env.example` lists names only.
 8. **Models:** Claude Haiku for answers by default (Sonnet selectable), Voyage for embeddings. Model ids live in config, not scattered in code.
 
@@ -30,6 +30,7 @@ Screens: Ask, "I don't know" state, Documents (library, upload with per-file pro
 
 ## Workflow
 
-- Branch per task (`m1-ingest`, `s1-screens`); never commit to `main`, never merge. Open a PR, wait for CI to pass, report in five lines or fewer.
+- Branch per task (`m1-ingest`, `s1-screens`). The PM does all git and GitHub work: creating branches, committing, pushing, opening and merging PRs. Workers edit files and run checks only; they never run git or gh. Report in five lines or fewer.
+- Workers share the repo folder `C:\Claude Shenanigans\cited-docs-qa` with the PM, so they touch only the files their step names.
 - Checks: backend `uv run ruff check`, `uv run pytest`; frontend `npm run lint`, `npm run typecheck`, `npm run build`.
 - Writing: British spelling in UI copy and docs, plain words, no em dashes.

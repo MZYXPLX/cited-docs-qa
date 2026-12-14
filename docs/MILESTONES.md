@@ -2,7 +2,7 @@
 
 A milestone is done only when its exit check passes. When it does, tick it and add the date, for example `- [x] **M0 Setup** (done 12 Jan 2027)`.
 
-- [ ] **M0 Setup**: monorepo layout (`backend/`, `frontend/`), uv project with FastAPI `/health`, Next.js app scaffold, docker compose with pgvector, ruff + pytest + ESLint + typecheck, GitHub Actions CI (backend with a pgvector service, frontend build), `.env.example`.
+- [x] **M0 Setup** (done 14 Dec 2026): monorepo layout (`backend/`, `frontend/`), uv project with FastAPI `/health`, Next.js app scaffold, docker compose with pgvector, ruff + pytest + ESLint + typecheck, GitHub Actions CI (backend with a pgvector service, frontend build), `.env.example`.
   *Exit: CI green on a PR; `docker compose up` plus `/health` return ok locally and the Next.js app runs.*
 - [ ] **S1 Screens with invented data**: design tokens (type, colour, spacing, light/dark), then Ask, "I don't know", Documents, Evaluation, Traces and Settings screens, all reading through `frontend/lib/api` with mock data behind a dev flag. Built and reviewed one screen at a time.
   *Exit: the owner approves the look and flow of every screen in the browser, light and dark, desktop and phone width.*

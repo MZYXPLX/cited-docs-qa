@@ -16,6 +16,7 @@ To change a decision, edit its row. If it changes a rule, update `CLAUDE.md` in 
 | D6 | Core sources: PDF, Markdown/HTML, help-centre sitemap crawl. Google Drive is a stretch goal. | 14 Dec 2026 |
 | D7 | Tracing in our own `traces` table plus a Traces screen; Langfuse export optional later. | 14 Dec 2026 |
 | D8 | Public-facing, so the no-vibe-coded-look rules apply to the UI and README. | 14 Dec 2026 |
+| D13 | The PM makes repo decisions and does all git and GitHub work (branches, commits, pushes, PRs, merges, squash-merge into `main`). Workers edit files only. | 14 Dec 2026 |
 | D9 | Screens first: all screens built with invented data (milestone S1) and approved by the owner before retrieval work. | 14 Dec 2026 |
 
 ## Defaults awaiting confirmation
