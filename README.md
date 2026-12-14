@@ -121,6 +121,34 @@ How a question is answered:
 
 Model names and prices are in `backend/app/config.py`.
 
+### Slack
+
+The bot answers when someone mentions it in a channel or sends it a direct message, always in a thread. It gives the same cited answers and the same "I don't know" as the web page, uses the saved settings, and every question is traced. It connects out to Slack (Socket Mode), so it runs on your machine and needs no public address.
+
+Set it up once, in a workspace where you may install apps:
+
+1. At <https://api.slack.com/apps> choose **Create New App**, then **From a manifest**. Pick the workspace and paste [slack/manifest.yaml](slack/manifest.yaml). It asks for three permissions: see messages that mention the app, read direct messages sent to it, and reply.
+2. Under **Install App**, install it to the workspace and copy the **Bot User OAuth Token** (it starts `xoxb-`).
+3. Under **Basic Information**, **App-Level Tokens**, generate a token with the `connections:write` scope and copy it (it starts `xapp-`).
+4. Add both to `backend/.env`:
+
+```sh
+SLACK_BOT_TOKEN=xoxb-...
+SLACK_APP_TOKEN=xapp-...
+```
+
+Then, from `backend/`, with the database running, migrated and holding some documents:
+
+```sh
+uv run cited slack
+```
+
+It runs until you stop it with Ctrl+C. Send the app a direct message, or add it to a channel with `/invite @Cited Docs` and mention it. To try the Slack set-up before you have the AI keys, ingest with `--embedder fake` and run `uv run cited slack --fake`.
+
+Set `WEB_BASE_URL` (for example `http://localhost:3000`) to give each source an **Open passage** link to `<address>/?passage=<id>`. The web page does not yet open the passage from that address.
+
+Anyone in the workspace who can message the app can ask it about every document, and each question spends money on your keys: there is no access control yet (milestone M4). Run one copy of the bot; it remembers which messages it has answered only while it runs.
+
 ### API
 
 **There is no sign-in yet, so do not expose the API publicly.** Keep it on your own machine until protection arrives (milestone M5): anyone who can reach it can spend money on your keys, add documents and change settings. Docker Compose publishes it on `127.0.0.1` only. In a browser, only the front end's origin may read its replies or change anything (`CORS_ORIGINS`, by default `http://localhost:3000`), which stops other web pages from using it but is not sign-in.
@@ -138,7 +166,7 @@ With the API running, its routes are listed at <http://localhost:8000/docs>.
 | `GET /eval/runs`, `/eval/runs/{run}`, `/eval/runs/{run}/questions/{question}` | The reports in `evals/reports/` |
 | `GET /traces`, `/traces/summary`, `/traces/{id}` | What each question cost and how long each stage took |
 | `GET /settings`, `PUT /settings` | The answer model, the "I don't know" threshold and how many passages the model reads |
-| `GET /connections` | Which service keys are set, never their values |
+| `GET /connections` | Which service keys are set, never their values, and whether Slack has both its tokens |
 | `GET /access` | Placeholder groups: access is not enforced yet |
 
 Saved settings are used by the web page and by `cited ask`. They win over `ANSWER_MODEL`, `ANSWER_THRESHOLD` and `SEARCH_TOP_K`, except that a threshold saved while another embedding model was in use is ignored. Eval runs use the environment, not the saved settings.

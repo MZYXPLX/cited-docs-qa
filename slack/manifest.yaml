@@ -1,0 +1,31 @@
+# Creates the Slack app for `cited slack`. At https://api.slack.com/apps choose "Create New App",
+# then "From a manifest", pick the workspace and paste this file. See "Slack" in the README.
+display_information:
+  name: Cited Docs
+  description: Answers from your team's documents, quoting the passage each answer came from.
+features:
+  app_home:
+    home_tab_enabled: false
+    # Lets people send the app a direct message.
+    messages_tab_enabled: true
+    messages_tab_read_only_enabled: false
+  bot_user:
+    display_name: Cited Docs
+    always_online: false
+oauth_config:
+  scopes:
+    bot:
+      - app_mentions:read # to see messages that mention it
+      - chat:write # to reply
+      - im:history # to read direct messages sent to it
+settings:
+  event_subscriptions:
+    bot_events:
+      - app_mention
+      - message.im
+  interactivity:
+    is_enabled: false
+  org_deploy_enabled: false
+  # Events arrive over a connection the bot opens, so it needs no public address.
+  socket_mode_enabled: true
+  token_rotation_enabled: false

@@ -570,6 +570,20 @@ def test_connections_say_which_keys_are_set_and_nothing_about_them(screens: Scre
     assert "do-not-show" not in response.text
 
 
+@pytest.mark.parametrize(
+    ("bot", "app", "connected"),
+    [("xoxb-x", "xapp-x", True), ("xoxb-x", None, False), (None, "xapp-x", False)],
+)
+def test_slack_is_connected_once_both_tokens_are_set(
+    screens: Screens, bot: str | None, app: str | None, connected: bool
+) -> None:
+    screens.configure(
+        slack_bot_token=bot and SecretStr(bot), slack_app_token=app and SecretStr(app)
+    )
+
+    assert screens.client.get("/connections").json()["slack"] == {"connected": connected}
+
+
 def test_access_is_a_placeholder_in_which_everyone_sees_everything(screens: Screens) -> None:
     screens.library()
 

@@ -94,8 +94,10 @@ def save_answer_settings(
 
 @router.get("/connections", operation_id="getConnections")
 def get_connections(settings: Annotated[Settings, Depends(get_settings)]) -> Connections:
+    # Whether the bot has both its tokens, not whether it is running.
+    slack = settings.slack_bot_token is not None and settings.slack_app_token is not None
     return Connections(
-        slack=SlackConnection(connected=False),
+        slack=SlackConnection(connected=slack),
         keys=[
             ServiceKey(
                 variable=variable,

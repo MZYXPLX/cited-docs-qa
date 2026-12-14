@@ -2,6 +2,40 @@
 
 One entry per working session, newest first. Workers add theirs on their branch at the end of each session.
 
+## 14 Dec 2026: M3 front-end follow-ups (passage links, Slack copy), worker
+
+- **Did:** the Ask screen reads `?passage=<chunk id>` and opens the source panel for it, with a message of its own when the passage is gone (`components/ask/linked-passage.tsx`, `source-panel.tsx`, `ask-screen.tsx`); the data layer now throws `NotFoundError` for a missing passage (`lib/api/errors.ts`, `http.ts`, mocks); the Settings Slack card says both tokens are set, or points to the README's "Slack".
+- **Checked:** lint, typecheck and build pass. In the browser with sample data: a linked passage and a missing one (desktop light, phone dark), Escape and focus, the parameter leaving the address on close, a citation opened as before, and both Slack states (the connected one by flipping the mock for a moment, then reverted). No console or server errors. Server stopped.
+- **Not checked:** the real API (so not its 404 and 422 replies), and no link followed from Slack itself.
+- **Stopped at:** branch `m3-slack`, not committed. Next step: PM review.
+- **For the PM, choices to review:**
+  - A link carries only the chunk id, so the whole passage is highlighted, not the quoted words.
+  - Closing a linked passage puts focus at the top of the content, as no control on the page opened it.
+
+## 14 Dec 2026: M3b Slack bot, worker
+
+- **Did:** `cited slack` (`app/slack_bot.py`, Bolt for Python in Socket Mode) and its Block Kit replies (`app/slack_blocks.py`); `slack/manifest.yaml`; `WEB_BASE_URL` in the config; `/connections` reports Slack connected when both tokens are set; README "Slack"; tests in `tests/test_slack.py`. New dependency: `slack-bolt`. No migration, no CI change, no front-end change.
+- **Checked:** `ruff check`, `ruff format --check` and `pytest` (210 tests) pass; `uv lock --check` passes. The tests run events through Bolt itself with a fake Slack in place of its HTTP calls. `cited slack` without tokens names both and exits. Database stopped.
+- **Not checked:** nothing has reached real Slack: the manifest has not been imported, the Socket Mode connection has not been made and no reply has been seen in a Slack client. No real Claude or Voyage calls. CI has not run.
+- **Stopped at:** branch `m3-slack`, not committed. Next step: PM review, then the owner's Slack set-up.
+- **For the PM, front-end follow-ups (outside this task):**
+  - Slack sources link to `<WEB_BASE_URL>/?passage=<chunk id>`, which the Ask screen does not read yet. It needs to fetch `GET /passages/{id}` and open the source panel.
+  - The Settings Slack card says "Connecting is not available yet" when the tokens are missing, which is now stale. "Connected" means both tokens are set, not that the bot is running.
+- **For the PM, choices to review:**
+  - A message is answered once however often it is delivered, keyed by channel and timestamp and held in memory (the last 1000). Editing a question does not ask it again.
+  - Other bots, edits and channel messages without a mention are ignored.
+  - Text from documents, the model and the person goes into plain-text and rich-text elements, so it cannot ping or link. Quotes are cut at 300 characters.
+  - Credit lines for the sample documents are shown under the sources, as `cited ask` prints them.
+  - Added beyond the brief: `cited slack --fake`, to try the Slack set-up without AI keys.
+  - There is no access control yet, so anyone in the workspace can ask about every document.
+- **Needs the owner, in Slack** (a test workspace where they may install apps):
+  1. <https://api.slack.com/apps>, **Create New App**, **From a manifest**, pick the workspace, paste `slack/manifest.yaml`, **Create**.
+  2. **Install App**, install to the workspace; copy the **Bot User OAuth Token** (`xoxb-`).
+  3. **Basic Information**, **App-Level Tokens**, **Generate Token and Scopes**, add `connections:write`, generate; copy the token (`xapp-`).
+  4. Put them in `backend/.env` as `SLACK_BOT_TOKEN` and `SLACK_APP_TOKEN` (never in chat); optionally `WEB_BASE_URL=http://localhost:3000`.
+  5. From `backend/`: `docker compose up -d db`, `uv run alembic upgrade head`, ingest documents, `uv run cited slack` (add `--fake` if the AI keys are not there yet, with documents ingested by `cited --embedder fake ingest ...`).
+  6. In Slack: send **Cited Docs** a direct message, then `/invite @Cited Docs` to a channel and mention it. Both should reply in a thread, and both questions should show as Slack on the Traces screen.
+
 ## 14 Dec 2026: M3a screens on the real API, worker
 
 - **Did:** routes for everything the screens show (`api_library.py`, `api_evals.py`, `api_settings.py`, the trace summary in `api.py` and `stats.py`); migration `0004` (`answer_settings`); upload through the M1 ingest path with indexing in the background; help-centre sync as a background job (`sync.py`); CORS and an origin check (`main.py`); `frontend/lib/api/types.ts` generated from the OpenAPI schema (`npm run gen:api` and `check:api`, `make gen-api`, a CI step); `http.ts`; the client contract moved to `client.ts`; README and `.env.example`. New dependencies: `python-multipart`, `openapi-typescript`. Stage times are now rounded up, so a stage that ran never reads 0 ("not run").

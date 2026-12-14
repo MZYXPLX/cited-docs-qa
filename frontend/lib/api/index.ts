@@ -3,6 +3,7 @@ import type { ApiClient, UploadUpdate } from "./client";
 import type { AnswerSettings, TracePeriod } from "./types";
 
 export type * from "./client";
+export { NotFoundError } from "./errors";
 export type * from "./types";
 
 /** True when NEXT_PUBLIC_USE_MOCKS=1 (see .env.development): all data is invented. */

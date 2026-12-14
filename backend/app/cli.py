@@ -1,5 +1,5 @@
-"""The `cited` command: ingest documents, search them, ask questions, run the eval and fetch the
-sample corpus."""
+"""The `cited` command: ingest documents, search them, ask questions, run the Slack bot and the
+eval, and fetch the sample corpus."""
 
 import argparse
 import logging
@@ -12,7 +12,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import OperationalError, ProgrammingError
 from sqlalchemy.orm import Session
 
-from app import answer_settings, corpus, evaluation
+from app import answer_settings, corpus, evaluation, slack_bot
 from app.answer import build_pipeline
 from app.claude import ClaudeError
 from app.config import Settings, get_settings
@@ -44,6 +44,8 @@ def main(argv: list[str] | None = None) -> int:
             return _search(settings, args.question, args.k or settings.search_top_k)
         if args.command == "ask":
             return _ask(settings, args.question, args.model, args.fake)
+        if args.command == "slack":
+            return _slack(settings, args.fake)
         if args.command == "eval":
             return _eval(settings, args)
         return _stats()
@@ -64,6 +66,7 @@ def main(argv: list[str] | None = None) -> int:
         EmbeddingError,
         LoaderError,
         evaluation.EvalError,
+        slack_bot.SlackError,
         ValueError,  # includes an unknown model
         OSError,
     ) as error:
@@ -98,6 +101,13 @@ def _parser() -> argparse.ArgumentParser:
     )
 
     commands.add_parser("stats", help="what is in the library")
+
+    slack = commands.add_parser("slack", help="run the Slack bot until stopped")
+    slack.add_argument(
+        "--fake",
+        action="store_true",
+        help="use the stand-in embedder and answerer, to try the Slack set-up without AI keys",
+    )
 
     run = commands.add_parser("eval", help="run the question set and write a report")
     run.add_argument("--subset", choices=["full", "smoke"], default="full")
@@ -258,7 +268,7 @@ def _ask(settings: Settings, question: str, model: str | None, fake: bool) -> in
     if not question.strip():
         return _fail("Give a question.")
     if fake:
-        settings = settings.model_copy(update={"embedder": "fake", "answerer": "fake"})
+        settings = _stand_ins(settings)
     pipeline = build_pipeline(get_engine(), settings)
     with Session(pipeline.engine) as session:
         tuning = answer_settings.current(session, settings, pipeline.embedder.model)
@@ -297,6 +307,18 @@ def _print_passage(label: str, passage: Passage, hits: list[Hit]) -> None:
     print(f'    "{" ".join(passage.quote.split())}"')
     hit = next(hit for hit in hits if hit.chunk_id == passage.chunk_id)
     print(f"    {hit.url or hit.source}")
+
+
+# Slack
+
+
+def _slack(settings: Settings, fake: bool) -> int:
+    slack_bot.run(_stand_ins(settings) if fake else settings)
+    return 0
+
+
+def _stand_ins(settings: Settings) -> Settings:
+    return settings.model_copy(update={"embedder": "fake", "answerer": "fake"})
 
 
 # Eval
