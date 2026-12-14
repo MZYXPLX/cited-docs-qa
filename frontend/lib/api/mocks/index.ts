@@ -1,5 +1,6 @@
 import type { ApiClient } from "../client";
 import type { Refusal } from "../types";
+import { about, takeQuestion } from "./demo";
 import { chunks, findChunk, findDocument, organisation, quoteFrom } from "./documents";
 import { evalQuestion, evalRun, evalRuns } from "./evals";
 import { currentSource, listRecords, openingChunks, sync, uploadOne } from "./library";
@@ -66,6 +67,7 @@ export const api: ApiClient = {
   },
 
   async ask(question) {
+    takeQuestion(question);
     await wait(ASK_DELAY_MS);
     const prepared = preparedResults.find(({ result }) => sameQuestion(result.question.text, question));
     return prepared ? prepared.result : unmatched(question);
@@ -164,5 +166,9 @@ export const api: ApiClient = {
 
   async getConnections() {
     return connections();
+  },
+
+  async getAbout() {
+    return about();
   },
 };

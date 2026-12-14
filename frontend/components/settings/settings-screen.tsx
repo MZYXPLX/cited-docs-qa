@@ -2,6 +2,8 @@
 
 import { Lock } from "lucide-react";
 import { useDemoPerson } from "@/components/shell/demo-person";
+import { DemoNotice, Notice } from "@/components/shell/notice";
+import { useAbout } from "@/components/shell/use-about";
 import { usingSampleData } from "@/lib/api";
 import { Access } from "./access";
 import { Answering } from "./answering";
@@ -9,8 +11,11 @@ import { Connections } from "./connections";
 
 export function SettingsScreen() {
   const { people, person } = useDemoPerson();
+  const about = useAbout();
+  // In the public demo nothing can be changed, by anyone.
+  const demo = about?.writesEnabled === false;
   // Read only until the person is known, so that nothing can be changed by the wrong one.
-  const readOnly = person?.isAdmin !== true;
+  const readOnly = demo || person?.isAdmin !== true;
   const admin = people?.people.find((other) => other.isAdmin);
 
   return (
@@ -19,22 +24,29 @@ export function SettingsScreen() {
       <p className="mt-3 text-body text-ink-muted">How answers are written, who can read what, and what is connected.</p>
       {usingSampleData && (
         <p className="mt-2 text-ui text-ink-muted">
-          Sample data: these settings, people and connections are invented. Changes last until you reload.
+          Sample data: these settings, people and connections are invented.
+          {!demo && " Changes last until you reload."}
         </p>
       )}
-      {person && readOnly && (
-        <p className="mt-5 flex max-w-prose gap-2.5 rounded-md border border-line bg-surface p-4 text-ui">
-          <Lock aria-hidden className="mt-0.5 size-4 shrink-0 text-ink-muted" strokeWidth={1.75} />
-          <span>
+      {demo ? (
+        <DemoNotice
+          className="mt-5"
+          repositoryUrl={about.repositoryUrl}
+          cannot="settings and groups cannot be changed, by the administrator either"
+        />
+      ) : (
+        person &&
+        readOnly && (
+          <Notice Icon={Lock} className="mt-5">
             You are viewing as {person.name}, so these settings are read only. Only an administrator can change
             them{admin ? `: choose ${admin.name} under Demo user to try it` : ""}.
-          </span>
-        </p>
+          </Notice>
+        )
       )}
 
       <Answering readOnly={readOnly} />
-      <Access />
-      <Connections />
+      <Access locked={demo} />
+      <Connections demo={demo} />
     </main>
   );
 }

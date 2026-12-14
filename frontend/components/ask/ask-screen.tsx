@@ -1,7 +1,17 @@
 "use client";
 
+import { Clock } from "lucide-react";
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ask, getAskOverview, usingSampleData, type AskOverview, type AskResult } from "@/lib/api";
+import { time } from "@/components/documents/format";
+import { Notice } from "@/components/shell/notice";
+import {
+  ask,
+  getAskOverview,
+  TooManyRequestsError,
+  usingSampleData,
+  type AskOverview,
+  type AskResult,
+} from "@/lib/api";
 import { AnswerView } from "./answer-view";
 import { DocumentList } from "./document-list";
 import { count } from "./format";
@@ -16,13 +26,16 @@ type Request =
   | { status: "idle" }
   | { status: "searching"; question: string }
   | { status: "done"; result: AskResult }
-  | { status: "failed"; question: string; message: string };
+  | { status: "failed"; question: string; message: string }
+  /** The demo will not take the question for now. `timed` when it said how long to wait. */
+  | { status: "limited"; question: string; message: string; timed: boolean };
 
 const message = (error: unknown) => (error instanceof Error ? error.message : "Something went wrong.");
 
 function announcement(request: Request) {
   if (request.status === "searching") return "Searching the documents";
   if (request.status === "failed") return "No answer could be fetched";
+  if (request.status === "limited") return request.message;
   if (request.status === "idle") return "";
   const { result } = request;
   return result.status === "answered"
@@ -36,6 +49,9 @@ export function AskScreen() {
   const [draft, setDraft] = useState("");
   const [request, setRequest] = useState<Request>({ status: "idle" });
   const [selection, setSelection] = useState<Selection | null>(null);
+  /** When asking may start again, in milliseconds since 1970. Null when it may now. */
+  const [retryAt, setRetryAt] = useState<number | null>(null);
+  const waiting = retryAt !== null;
   const opener = useRef<HTMLElement | null>(null);
   const results = useRef<HTMLElement>(null);
 
@@ -46,9 +62,16 @@ export function AskScreen() {
   // Next keeps this page's state when you leave it, so close the panel on the way out.
   useLayoutEffect(() => () => setSelection(null), []);
 
+  // Set again each time the page is shown, so a wait that ran out meanwhile ends at once.
+  useEffect(() => {
+    if (retryAt === null) return;
+    const timer = setTimeout(() => setRetryAt(null), Math.max(0, retryAt - Date.now()));
+    return () => clearTimeout(timer);
+  }, [retryAt]);
+
   async function submit(text: string) {
     const question = text.trim();
-    if (!question || request.status === "searching") return;
+    if (!question || waiting || request.status === "searching") return;
     closePanel();
     setDraft("");
     setRequest({ status: "searching", question });
@@ -56,7 +79,14 @@ export function AskScreen() {
     try {
       setRequest({ status: "done", result: await ask(question) });
     } catch (error) {
-      setRequest({ status: "failed", question, message: message(error) });
+      if (!(error instanceof TooManyRequestsError)) {
+        setRequest({ status: "failed", question, message: message(error) });
+        return;
+      }
+      // It was not taken, so it goes back in the box, unless something else has been typed since.
+      setDraft((typed) => typed || question);
+      setRetryAt(error.retryAfter === null ? null : Date.now() + error.retryAfter * 1000);
+      setRequest({ status: "limited", question, message: error.message, timed: error.retryAfter !== null });
     }
   }
 
@@ -114,7 +144,13 @@ export function AskScreen() {
         )}
         {asked !== null && <h1 className="sr-only">Ask</h1>}
 
-        <QuestionForm value={draft} searching={request.status === "searching"} onChange={setDraft} onSubmit={submit} />
+        <QuestionForm
+          value={draft}
+          searching={request.status === "searching"}
+          waiting={waiting}
+          onChange={setDraft}
+          onSubmit={submit}
+        />
 
         <p role="status" className="sr-only">
           {announcement(request)}
@@ -136,6 +172,19 @@ export function AskScreen() {
                 Try again
               </button>
             </div>
+          )}
+
+          {request.status === "limited" && (
+            <Notice Icon={Clock} className="mt-5">
+              <p>{request.message}</p>
+              {request.timed && (
+                <p className="mt-1 text-ink-muted">
+                  {retryAt === null
+                    ? "You can ask again now."
+                    : `The Ask button comes back at ${time(new Date(retryAt).toISOString())}.`}
+                </p>
+              )}
+            </Notice>
           )}
 
           {request.status === "done" &&
@@ -162,6 +211,7 @@ export function AskScreen() {
             <QuestionList
               title={asked === null ? "Questions to try" : "Try another question"}
               questions={others}
+              disabled={waiting}
               onPick={pick}
             />
             {asked === null && <DocumentList documents={overview.documents} />}

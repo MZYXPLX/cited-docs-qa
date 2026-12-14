@@ -8,7 +8,13 @@ const ACCEPT = ".pdf,.md,.markdown,.html,.htm";
 
 const hasFiles = (transfer: DataTransfer | null) => transfer?.types.includes("Files") ?? false;
 
-export function DropZone({ onFiles }: { onFiles: (files: File[]) => void }) {
+interface Props {
+  onFiles: (files: File[]) => void;
+  /** Files cannot be added here, so there is nothing to press and nothing takes a drop. */
+  off: boolean;
+}
+
+export function DropZone({ onFiles, off }: Props) {
   const [over, setOver] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
@@ -26,6 +32,19 @@ export function DropZone({ onFiles }: { onFiles: (files: File[]) => void }) {
       window.removeEventListener("drop", ignore);
     };
   }, []);
+
+  if (off) {
+    return (
+      <section aria-labelledby="add-files" className="flex flex-col">
+        <h2 id="add-files" className="text-ui font-semibold">
+          Add files
+        </h2>
+        <p className="mt-2 flex flex-1 items-center rounded-md border border-dashed border-line p-4 text-ui text-ink-muted">
+          Adding files is off in this demo.
+        </p>
+      </section>
+    );
+  }
 
   return (
     <section aria-labelledby="add-files" className="flex flex-col">

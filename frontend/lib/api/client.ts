@@ -1,6 +1,7 @@
 // What the screens can ask for. `./mocks` and `./http` both do all of it. The data types come
 // from the API's schema (./types.ts, generated); only what exists on this side alone is here.
 import type {
+  About,
   AccessDocument,
   AccessOverview,
   AnswerSettings,
@@ -65,4 +66,6 @@ export interface ApiClient {
   /** The demo people the switcher offers (D12): not accounts, and no sign-in. */
   listPeople(): Promise<DemoPeople>;
   getConnections(): Promise<Connections>;
+  /** Whether this is the public demo, in which nothing can be changed (D11). */
+  getAbout(): Promise<About>;
 }

@@ -8,7 +8,8 @@ import { getConnections, getSource, type HelpCentreSource, type ServiceKey } fro
 import { Pending } from "./pending";
 import { useLoad } from "./use-load";
 
-export function Connections() {
+/** `demo` is the public demo, where the help centre cannot be synced. */
+export function Connections({ demo }: { demo: boolean }) {
   const connections = useLoad(getConnections);
   const source = useLoad(getSource);
   const data = connections.data;
@@ -28,7 +29,7 @@ export function Connections() {
             </p>
           </Connection>
 
-          <HelpCentreConnection source={source.data} />
+          <HelpCentreConnection source={source.data} demo={demo} />
 
           <div className="p-4">
             <h3 className="text-ui font-semibold">Service keys</h3>
@@ -50,7 +51,8 @@ export function Connections() {
   );
 }
 
-function HelpCentreConnection({ source: { sitemapUrl, pagesFound, lastSyncedAt } }: { source: HelpCentreSource }) {
+function HelpCentreConnection({ source, demo }: { source: HelpCentreSource; demo: boolean }) {
+  const { sitemapUrl, pagesFound, lastSyncedAt } = source;
   if (!sitemapUrl) {
     return (
       <Connection name="Help centre" on={false} status="Not set up">
@@ -68,13 +70,15 @@ function HelpCentreConnection({ source: { sitemapUrl, pagesFound, lastSyncedAt }
         <span className="break-all">{sitemapUrl}</span>
         <span className="text-ink-muted">{count(pagesFound, "page")} found</span>
       </p>
-      <p className="mt-1 text-ui text-ink-muted">
-        Sync it from{" "}
-        <Link href="/documents" className="rounded-sm text-accent underline underline-offset-2">
-          Documents
-        </Link>
-        .
-      </p>
+      {!demo && (
+        <p className="mt-1 text-ui text-ink-muted">
+          Sync it from{" "}
+          <Link href="/documents" className="rounded-sm text-accent underline underline-offset-2">
+            Documents
+          </Link>
+          .
+        </p>
+      )}
     </Connection>
   );
 }

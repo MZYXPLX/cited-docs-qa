@@ -19,7 +19,7 @@ A milestone is done only when its exit check passes. When it does, tick it and a
 
 ## Before launch
 
-- [ ] Favicon and app title
-- [ ] No template or "made with" credits left
+- [x] Favicon and app title (14 Dec 2026)
+- [x] No template or "made with" credits left (checked 14 Dec 2026)
 - [ ] README screenshots are real
-- [ ] Demo is rate-limited and uses only public documents
+- [x] Demo is rate-limited and uses only public documents (demo mode, D11; 14 Dec 2026)

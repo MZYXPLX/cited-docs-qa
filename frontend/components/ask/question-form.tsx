@@ -3,12 +3,14 @@
 interface Props {
   value: string;
   searching: boolean;
+  /** The demo's limit is reached, and asking waits until it has passed. */
+  waiting: boolean;
   onChange: (value: string) => void;
   onSubmit: (value: string) => void;
 }
 
-export function QuestionForm({ value, searching, onChange, onSubmit }: Props) {
-  const blocked = searching || value.trim() === "";
+export function QuestionForm({ value, searching, waiting, onChange, onSubmit }: Props) {
+  const blocked = searching || waiting || value.trim() === "";
 
   return (
     <form

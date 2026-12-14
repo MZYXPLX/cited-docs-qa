@@ -102,6 +102,8 @@ app.add_middleware(
     allow_origins=ORIGINS,
     allow_methods=["GET", "POST", "PUT"],
     allow_headers=["content-type", HEADER, demo.VISITOR_HEADER],
+    # The page waits out a rate limit, so it must be able to read how long.
+    expose_headers=["Retry-After"],
 )
 
 
