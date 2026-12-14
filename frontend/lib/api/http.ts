@@ -14,4 +14,10 @@ export const api: ApiClient = {
   uploadDocuments: notConnected,
   getSource: notConnected,
   syncSource: notConnected,
+  listEvalRuns: notConnected,
+  getEvalRun: notConnected,
+  getEvalQuestion: notConnected,
+  getTraceSummary: notConnected,
+  listTraces: notConnected,
+  getTrace: notConnected,
 };

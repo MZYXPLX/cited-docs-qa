@@ -1,7 +1,10 @@
 import type { ApiClient, Refusal } from "../types";
 import { chunks, findChunk, findDocument, organisation, quoteFrom } from "./documents";
+import { evalQuestion, evalRun, evalRuns } from "./evals";
 import { currentSource, listRecords, openingChunks, sync, uploadOne } from "./library";
+import { tokens, traceSummary } from "./models";
 import { preparedResults } from "./results";
+import { findTrace, traceStats, tracesIn } from "./traces";
 
 /** Long enough to see the searching state. */
 const ASK_DELAY_MS = 1200;
@@ -34,7 +37,7 @@ function unmatched(question: string): Refusal {
     reason:
       "This preview only has prepared answers for the example questions. These passages share the most words with yours.",
     closest,
-    trace: { costUsd: 0.001, latencyMs: { embed: 85, retrieve: 45, generate: 560, check: 0 } },
+    trace: traceSummary(tokens(12, 1600, 38), { embed: 85, retrieve: 45, generate: 560, check: 0 }),
   };
 }
 
@@ -90,4 +93,31 @@ export const api: ApiClient = {
   },
 
   syncSource: sync,
+
+  async listEvalRuns() {
+    return evalRuns();
+  },
+
+  async getEvalRun(runId) {
+    await wait(PASSAGE_DELAY_MS);
+    return evalRun(runId);
+  },
+
+  async getEvalQuestion(runId, questionId) {
+    await wait(PASSAGE_DELAY_MS);
+    return evalQuestion(runId, questionId);
+  },
+
+  async getTraceSummary(period) {
+    return traceStats(period);
+  },
+
+  async listTraces(period) {
+    return tracesIn(period);
+  },
+
+  async getTrace(traceId) {
+    await wait(PASSAGE_DELAY_MS);
+    return findTrace(traceId);
+  },
 };

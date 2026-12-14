@@ -289,6 +289,14 @@ export function openingChunks(documentId: string): DocumentChunk[] {
   return firstChunks[documentId] ?? [];
 }
 
+/** Any invented chunk, whether an Ask source or a document's opening passage. */
+export function anyChunk(chunkId: string): DocumentChunk & { documentTitle: string } {
+  const opening = Object.entries(firstChunks).find(([, chunks]) => chunks.some((chunk) => chunk.chunkId === chunkId));
+  const documentId = opening?.[0] ?? findChunk(chunkId).documentId;
+  const chunk = opening?.[1].find((other) => other.chunkId === chunkId) ?? known(chunkId);
+  return { ...chunk, documentTitle: records.find((record) => record.documentId === documentId)!.title };
+}
+
 export function currentSource(): HelpCentreSource {
   return { ...source };
 }

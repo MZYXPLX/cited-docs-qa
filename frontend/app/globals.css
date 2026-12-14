@@ -28,6 +28,8 @@
   --scrim: light-dark(rgb(23 30 38 / 0.42), rgb(0 0 0 / 0.62));
   /* Only for something that went wrong, always next to words that say what. */
   --danger: light-dark(#a3271b, #f2a89e);
+  /* The second line on a chart, a lighter step of the accent's blue. */
+  --chart-second: light-dark(#5a86c8, #5d82bb);
 
   --header-height: 6rem;
 }
@@ -63,6 +65,7 @@
   --color-near: var(--near);
   --color-scrim: var(--scrim);
   --color-danger: var(--danger);
+  --color-chart-second: var(--chart-second);
 
   --font-sans: var(--font-plex-sans), system-ui, sans-serif;
   --font-serif: var(--font-newsreader), Georgia, serif;
@@ -96,6 +99,8 @@
   --spacing-panel: 29rem;
   --container-reading: 42rem;
   --container-library: 64rem;
+  /* Evaluation and Traces: tables with many columns of numbers. */
+  --container-board: 72rem;
 
   /* Radii: nothing is pill-shaped */
   --radius-*: initial;

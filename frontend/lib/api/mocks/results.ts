@@ -1,6 +1,7 @@
 // Prepared results for the example questions: four answers and two "I don't know".
 import type { AskResult } from "../types";
 import { quoteFrom } from "./documents";
+import { tokens, traceSummary } from "./models";
 
 export interface PreparedResult {
   id: string;
@@ -40,7 +41,7 @@ export const preparedResults: PreparedResult[] = [
           ),
         },
       ],
-      trace: { costUsd: 0.0024, latencyMs: { embed: 90, retrieve: 45, generate: 1010, check: 25 } },
+      trace: traceSummary(tokens(16, 2180, 132), { embed: 90, retrieve: 45, generate: 1010, check: 25 }),
     },
   },
   {
@@ -78,7 +79,7 @@ export const preparedResults: PreparedResult[] = [
           ),
         },
       ],
-      trace: { costUsd: 0.0021, latencyMs: { embed: 85, retrieve: 40, generate: 930, check: 20 } },
+      trace: traceSummary(tokens(14, 2040, 118), { embed: 85, retrieve: 40, generate: 930, check: 20 }),
     },
   },
   {
@@ -106,7 +107,7 @@ export const preparedResults: PreparedResult[] = [
           ),
         },
       ],
-      trace: { costUsd: 0.0017, latencyMs: { embed: 80, retrieve: 35, generate: 870, check: 20 } },
+      trace: traceSummary(tokens(11, 1710, 96), { embed: 80, retrieve: 35, generate: 870, check: 20 }),
     },
   },
   {
@@ -131,7 +132,7 @@ export const preparedResults: PreparedResult[] = [
           ),
         },
       ],
-      trace: { costUsd: 0.0018, latencyMs: { embed: 75, retrieve: 40, generate: 900, check: 20 } },
+      trace: traceSummary(tokens(17, 1840, 104), { embed: 75, retrieve: 40, generate: 900, check: 20 }),
     },
   },
   {
@@ -152,7 +153,7 @@ export const preparedResults: PreparedResult[] = [
           "Equipment for your usual place of work is not covered here and follows the purchasing process.",
         ),
       ],
-      trace: { costUsd: 0.0012, latencyMs: { embed: 90, retrieve: 50, generate: 620, check: 0 } },
+      trace: traceSummary(tokens(10, 1650, 41), { embed: 90, retrieve: 50, generate: 620, check: 0 }),
     },
   },
   {
@@ -171,7 +172,7 @@ export const preparedResults: PreparedResult[] = [
           "Only company employees may travel in a company vehicle, unless your depot manager has approved a passenger in writing.",
         ),
       ],
-      trace: { costUsd: 0.0011, latencyMs: { embed: 85, retrieve: 40, generate: 580, check: 0 } },
+      trace: traceSummary(tokens(9, 1520, 36), { embed: 85, retrieve: 40, generate: 580, check: 0 }),
     },
   },
 ];
