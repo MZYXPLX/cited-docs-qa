@@ -18,6 +18,7 @@ To change a decision, edit its row. If it changes a rule, update `CLAUDE.md` in 
 | D8 | Public-facing, so the no-vibe-coded-look rules apply to the UI and README. | 14 Dec 2026 |
 | D9 | Screens first: all screens built with invented data (milestone S1) and approved by the owner before retrieval work. | 14 Dec 2026 |
 | D13 | The PM makes repo decisions and does all git and GitHub work (branches, commits, pushes, PRs, merges, squash-merge into `main`). Workers edit files only. | 14 Dec 2026 |
+| D10 | Sample corpus: GOV.UK guidance (OGL v3.0) in place of a handbook, GitLab docs (CC BY-SA 4.0) as the help centre, HSE leaflets as the PDFs. The GitLab handbook is out (All Rights Reserved). Files are not committed: `cited fetch` downloads them and checks each against a sha256 in `evals/corpus/sources.toml`, so evals stay repeatable. (PM, under D15.) | 14 Dec 2026 |
 | D14 | Product name in the app is "Cited Docs"; the invented sample company is "Corvale Freight". (PM, under D15.) | 14 Dec 2026 |
 | D15 | The PM runs the project to completion: approves screens, settles defaults and records them here. The owner is asked only for actions only they can take (API keys, accounts, Slack workspace, hosting sign-ups). A new worker session per task, started without asking; the owner deletes finished sessions. | 14 Dec 2026 |
 
@@ -25,7 +26,6 @@ To change a decision, edit its row. If it changes a rule, update `CLAUDE.md` in 
 
 | ID | Decision | Default | Needed by |
 |---|---|---|---|
-| D10 | Sample corpus for demo and evals | A public, freely licensed handbook (e.g. GitLab handbook pages) plus a public help centre | M1 |
 | D11 | Front-end hosting | Vercel (free tier); back end on Fly.io or Render | M5 |
 | D12 | Sign-in for the web page | None until M4; then simple email magic link or a demo user switcher | M4 |
 ## Rejected or superseded
