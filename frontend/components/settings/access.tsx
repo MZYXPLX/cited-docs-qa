@@ -41,13 +41,15 @@ type Change =
   | { state: "saved"; document: AccessDocument }
   | { state: "failed"; title: string; reason: string };
 
-export function Access() {
+/** `locked` turns group editing off for everyone, as the public demo does. */
+export function Access({ locked }: { locked: boolean }) {
   const { person } = useDemoPerson();
   const { data, setData, error, retry } = useLoad(getAccess);
   const [change, setChange] = useState<Change>({ state: "idle" });
   /** Counts saved changes, so that "View as" asks again. */
   const [revision, setRevision] = useState(0);
   const admin = person?.isAdmin === true;
+  const editing = admin && !locked;
 
   async function toggle(document: AccessDocument, groupId: string) {
     if (!data || change.state === "saving") return;
@@ -83,15 +85,15 @@ export function Access() {
           <Groups access={data} />
           <Visibility
             access={data}
-            onToggle={admin ? toggle : undefined}
+            onToggle={editing ? toggle : undefined}
             saving={change.state === "saving" ? change.documentId : null}
           />
-          {admin ? (
+          {editing ? (
             <p role="status" className="mt-3 text-ui">
               <ChangeNote change={change} groups={data.groups} />
             </p>
           ) : (
-            person && <Yours person={person} access={data} />
+            !admin && person && <Yours person={person} access={data} locked={locked} />
           )}
           {admin && <ViewAs access={data} revision={revision} />}
         </>
@@ -129,11 +131,18 @@ function ChangeNote({ change, groups }: { change: Change; groups: AccessGroup[] 
   return <span className="text-ink-muted">Tick a box to let a group read a document. Each change is saved at once.</span>;
 }
 
-function Yours({ person, access: { groups, documents } }: { person: Person; access: AccessOverview }) {
+interface YoursProps {
+  person: Person;
+  access: AccessOverview;
+  /** Then no one can change the groups, so the administrator is not mentioned. */
+  locked: boolean;
+}
+
+function Yours({ person, access: { groups, documents }, locked }: YoursProps) {
   return (
     <p className="mt-3 max-w-prose text-ui text-ink-muted">
       As {person.name}, in {inWords(names(person.groupIds, groups))}, you can read{" "}
-      {count(documents.length, "document")}. Only an administrator can change who reads what.
+      {count(documents.length, "document")}.{!locked && " Only an administrator can change who reads what."}
     </p>
   );
 }

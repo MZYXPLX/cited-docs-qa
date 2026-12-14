@@ -505,8 +505,20 @@ def _percent(share: Share) -> str:
     return f"{share.hits / share.of:.0%} ({share.hits} of {share.of})"
 
 
+def _score_rows(s: Scores) -> list[str]:
+    """The rows of a Markdown table of the scores."""
+    return [
+        f"| Retrieval recall@5 | {_percent(s.recall_at5)} |",
+        f"| Retrieval MRR | {s.mrr:.3f} |",
+        f"| Answer accuracy (judge) | {_percent(s.answer_accuracy)} |",
+        f"| Answers with every quote word for word | {_percent(s.citation_match)} |",
+        f"| Answers that quote the expected passage | {_percent(s.expected_cited)} |",
+        f"| Refusal precision | {_percent(s.refusal_precision)} |",
+        f"| Refusal recall | {_percent(s.refusal_recall)} |",
+    ]
+
+
 def markdown(report: Report) -> str:
-    s = report.scores
     lines = [
         f"# Eval run {report.run_id}",
         "",
@@ -532,13 +544,7 @@ def markdown(report: Report) -> str:
         "",
         "| Score | Result |",
         "|---|---|",
-        f"| Retrieval recall@5 | {_percent(s.recall_at5)} |",
-        f"| Retrieval MRR | {s.mrr:.3f} |",
-        f"| Answer accuracy (judge) | {_percent(s.answer_accuracy)} |",
-        f"| Answers with every quote word for word | {_percent(s.citation_match)} |",
-        f"| Answers that quote the expected passage | {_percent(s.expected_cited)} |",
-        f"| Refusal precision | {_percent(s.refusal_precision)} |",
-        f"| Refusal recall | {_percent(s.refusal_recall)} |",
+        *_score_rows(report.scores),
         "",
         f"Cost, answering and judging: ${report.cost_usd:.4f}. Time per question, without the "
         f"judge: median {report.latency.p50_ms} ms, 95th percentile {report.latency.p95_ms} ms, "
@@ -589,3 +595,88 @@ def write_report(report: Report, directory: Path) -> tuple[Path, Path]:
     )
     markdown_path.write_text(markdown(report), encoding="utf-8", newline="\n")
     return json_path, markdown_path
+
+
+def read_reports(directory: Path) -> list[tuple[Path, Report]]:
+    """The reports in a folder with their files, newest first. A file that is not a whole
+    report is skipped."""
+    reports = []
+    for path in directory.glob("*.json"):
+        try:
+            reports.append((path, Report.model_validate_json(path.read_bytes())))
+        except (OSError, ValueError) as error:
+            logger.warning("Skipping the report %s: %s", path.name, type(error).__name__)
+    return sorted(reports, key=lambda found: found[1].started_at, reverse=True)
+
+
+# The results in the README
+
+README = BACKEND.parent / "README.md"
+RESULTS_START = "<!-- eval results: start -->"
+RESULTS_END = "<!-- eval results: end -->"
+NO_RESULTS = (
+    "No full run of the question set with real models has been recorded yet, so there are no "
+    "scores to show."
+)
+
+
+def results_block(report: Report | None, link: str | None = None) -> str:
+    """What the README says about `report`, or that there is none."""
+    if report is None:
+        return NO_RESULTS
+    started = report.started_at
+    answering = sum(r.trace.cost_usd for r in report.results) / len(report.results)
+    lines = [
+        f"From run `{report.run_id}` of {started.day} {started:%B %Y}, commit "
+        f"`{report.commit}`: all {report.question_count} questions, answers by "
+        f"`{report.model}`, embeddings by `{report.embedding_model}`, judged by "
+        f"`{report.judge_model}`, threshold {report.threshold}, {report.top_k} passages read.",
+        "",
+        "| Measure | Result |",
+        "|---|---|",
+        *_score_rows(report.scores),
+        f"| Time per question, median | {report.latency.p50_ms} ms |",
+        f"| Time per question, 95th percentile | {report.latency.p95_ms} ms |",
+        f"| Cost per question | ${answering:.4f} |",
+        f"| Cost of the whole run, with judging | ${report.cost_usd:.2f} |",
+    ]
+    if link:
+        lines += ["", f"[The full report]({link}) lists every question."]
+    return "\n".join(lines)
+
+
+def replace_results(text: str, block: str) -> str:
+    """`text` with `block` between the two marker comments, keeping its line endings."""
+    start, end = text.find(RESULTS_START), text.find(RESULTS_END)
+    if text.count(RESULTS_START) != 1 or text.count(RESULTS_END) != 1 or end < start:
+        raise EvalError(
+            f"The README needs the lines {RESULTS_START} and {RESULTS_END}, once each and in "
+            "that order."
+        )
+    newline = "\r\n" if "\r\n" in text else "\n"
+    body = newline.join(["", "", *block.split("\n"), "", ""])
+    return text[: start + len(RESULTS_START)] + body + text[end:]
+
+
+def readme_with_results(readme: Path, reports: Path) -> tuple[str, Report | None]:
+    """The README's text with the results of the newest complete run of the whole question set
+    with real models. A stand-in run says nothing about quality, and a small or unfinished one
+    would misstate it. A report named *.local.* is not kept in git, so it is not shown."""
+    path, report = next(
+        (
+            (path, report)
+            for path, report in read_reports(reports)
+            if report.mode == "real"
+            and report.subset == "full"
+            and report.complete
+            and ".local." not in path.name
+        ),
+        (None, None),
+    )
+    link = None
+    if path is not None:
+        summary = path.with_suffix(".md").resolve()
+        if summary.is_file() and summary.is_relative_to(readme.parent.resolve()):
+            link = summary.relative_to(readme.parent.resolve()).as_posix()
+    text = readme.read_bytes().decode("utf-8")
+    return replace_results(text, results_block(report, link)), report

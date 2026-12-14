@@ -1,24 +1,32 @@
 import json
 import uuid
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from functools import cache
 from pathlib import Path
 
 import pytest
 from sqlalchemy import URL, create_engine, text
 
-from app import corpus
+from app import cli, corpus, evaluation
 from app.chunking import chunk_document
 from app.citations import find_quote
 from app.config import Settings
 from app.evaluation import (
     EVALS,
+    NO_RESULTS,
+    RESULTS_END,
+    RESULTS_START,
     EvalError,
+    Report,
     Result,
     eval_database_url,
     latency,
     load_questions,
     make_eval,
+    readme_with_results,
+    replace_results,
+    results_block,
     run_eval,
     score,
     sweep,
@@ -175,6 +183,130 @@ def test_latency_percentiles_are_the_nearest_rank() -> None:
     times = latency([result("answerable", total_ms=ms) for ms in (40, 10, 30, 20)])
 
     assert (times.p50_ms, times.p95_ms, times.mean_ms) == (20, 40, 25)
+
+
+# The results in the README
+
+
+def a_report(
+    run_id: str,
+    *,
+    day: int = 1,
+    mode: str = "real",
+    subset: str = "full",
+    complete: bool = True,
+    correct: int = 1,
+) -> Report:
+    answers = [
+        result("answerable", rank=1, verdict="correct" if number < correct else "wrong")
+        for number in range(4)
+    ]
+    for number, answer in enumerate(answers):
+        answer.trace.cost_usd = number / 1000  # 0.0015 a question on average
+    return Report(
+        run_id=run_id,
+        started_at=datetime(2026, 12, day, tzinfo=UTC),
+        commit="abc1234",
+        model="claude-haiku-5-5",
+        change="",
+        question_count=len(answers),
+        cost_usd=0.25,
+        scores=score(answers),
+        mode=mode,
+        subset=subset,
+        complete=complete,
+        judge_model="claude-sonnet-5-5",
+        embedding_model="voyage-4",
+        threshold=0.35,
+        top_k=5,
+        latency=latency(answers),
+        threshold_sweep=[],
+        problems=[],
+        results=answers,
+    )
+
+
+README_TEXT = f"# Title\n\n{RESULTS_START}\nTyped by hand: 100%\n{RESULTS_END}\n\n## After\n"
+
+
+@pytest.fixture
+def readme(tmp_path: Path) -> Path:
+    path = tmp_path / "README.md"
+    path.write_bytes(README_TEXT.encode())
+    return path
+
+
+def test_without_a_full_real_run_the_readme_says_so(readme: Path, tmp_path: Path) -> None:
+    reports = tmp_path / "reports"
+    write_report(a_report("stand-in", mode="fake"), reports)
+    write_report(a_report("small", subset="smoke"), reports)
+    write_report(a_report("cut-short", complete=False), reports)
+    kept_to_itself, _ = write_report(a_report("mine"), reports)
+    kept_to_itself.rename(reports / "real-full-mine.local.json")
+
+    text, report = readme_with_results(readme, reports)
+
+    assert report is None
+    assert text == f"# Title\n\n{RESULTS_START}\n\n{NO_RESULTS}\n\n{RESULTS_END}\n\n## After\n"
+
+
+def test_the_readme_shows_the_latest_full_real_run(readme: Path, tmp_path: Path) -> None:
+    reports = tmp_path / "reports"
+    write_report(a_report("older", day=1, correct=1), reports)
+    write_report(a_report("newer", day=2, correct=3), reports)
+    write_report(a_report("later-stand-in", day=3, mode="fake", correct=4), reports)
+
+    text, report = readme_with_results(readme, reports)
+
+    assert report.run_id == "newer"
+    assert "From run `newer` of 2 December 2026, commit `abc1234`: all 4 questions" in text
+    assert "| Answer accuracy (judge) | 75% (3 of 4) |" in text
+    assert "| Cost per question | $0.0015 |" in text
+    assert "| Cost of the whole run, with judging | $0.25 |" in text
+    assert "[The full report](reports/real-full-newer.md)" in text
+    assert "Typed by hand" not in text and text.endswith("## After\n")
+    assert replace_results(text, results_block(report, "reports/real-full-newer.md")) == text
+
+
+def test_the_readmes_line_endings_are_kept(readme: Path, tmp_path: Path) -> None:
+    readme.write_bytes(README_TEXT.replace("\n", "\r\n").encode())
+
+    text, _ = readme_with_results(readme, tmp_path / "none")
+
+    assert "\n" not in text.replace("\r\n", "")
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["# No markers\n", f"{RESULTS_END}\n{RESULTS_START}\n", f"{RESULTS_START}\n" * 2],
+)
+def test_a_readme_without_its_two_markers_is_left_alone(text: str) -> None:
+    with pytest.raises(EvalError, match="once each"):
+        replace_results(text, NO_RESULTS)
+
+
+def test_updating_the_readme_needs_no_database(
+    readme: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    write_report(a_report("newer"), tmp_path / "reports")
+    monkeypatch.setattr(evaluation, "README", readme)
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+
+    assert cli.main(["eval", "--update-readme", "--reports", str(tmp_path / "reports")]) == 0
+
+    assert "The README shows run newer." in capsys.readouterr().out
+    assert "From run `newer`" in readme.read_text(encoding="utf-8")
+
+
+def test_the_results_in_the_readme_are_the_ones_in_the_reports() -> None:
+    """Fails when a report has been added, or the README typed into, without running
+    `uv run cited eval --update-readme`."""
+    text, _ = readme_with_results(evaluation.README, evaluation.REPORTS)
+
+    assert evaluation.README.read_bytes().decode("utf-8") == text
 
 
 def test_the_eval_keeps_to_its_own_databases() -> None:

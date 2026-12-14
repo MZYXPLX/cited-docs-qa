@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { DemoNotice } from "@/components/shell/notice";
+import { useAbout } from "@/components/shell/use-about";
 import { listDocuments, usingSampleData, type LibraryDocument } from "@/lib/api";
 import { DocumentPanel } from "./document-panel";
 import { DropZone } from "./drop-zone";
@@ -40,6 +42,8 @@ export function DocumentsScreen() {
   useLayoutEffect(() => () => setOpenId(null), []);
 
   const uploads = useUploads(refresh);
+  const about = useAbout();
+  const readOnly = about?.writesEnabled === false;
   const open = documents?.find((document) => document.documentId === openId) ?? null;
 
   return (
@@ -47,15 +51,22 @@ export function DocumentsScreen() {
       <main className="@container mx-auto max-w-library px-4 pt-8 pb-20 md:px-6 md:pt-14">
         <h1 className="font-serif text-display md:text-display-lg">Documents</h1>
         <p className="mt-3 text-body text-ink-muted">
-          Answers can only quote what is here. Add files, or sync the help centre.
+          Answers can only quote what is here.{!readOnly && " Add files, or sync the help centre."}
         </p>
         {usingSampleData && (
           <p className="mt-2 text-ui text-ink-muted">Sample data: these documents are invented.</p>
         )}
+        {readOnly && (
+          <DemoNotice
+            className="mt-5"
+            repositoryUrl={about.repositoryUrl}
+            cannot="files cannot be added and the help centre cannot be synced"
+          />
+        )}
 
         <div className="mt-8 grid gap-6 @2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @2xl:gap-4">
-          <DropZone onFiles={uploads.add} />
-          <HelpCentre onSynced={refresh} />
+          <DropZone onFiles={uploads.add} off={readOnly} />
+          <HelpCentre onSynced={refresh} off={readOnly} />
         </div>
 
         <p role="status" className="sr-only">

@@ -3,7 +3,7 @@ import type { ApiClient, UploadUpdate } from "./client";
 import type { AnswerSettings, TracePeriod } from "./types";
 
 export type * from "./client";
-export { NotFoundError } from "./errors";
+export { NotFoundError, TooManyRequestsError } from "./errors";
 export { choosePerson, chosenPersonId, personVersion, subscribeToPerson } from "./person";
 export type * from "./types";
 
@@ -93,6 +93,10 @@ export async function getSearchableDocuments(personId: string) {
 
 export async function listPeople() {
   return (await client()).listPeople();
+}
+
+export async function getAbout() {
+  return (await client()).getAbout();
 }
 
 export async function getConnections() {

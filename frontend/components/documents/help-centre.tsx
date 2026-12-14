@@ -12,7 +12,13 @@ function every(minutes: number) {
   return minutes === 60 ? "every hour" : `every ${count(minutes / 60, "hour")}`;
 }
 
-export function HelpCentre({ onSynced }: { onSynced: () => void }) {
+interface Props {
+  onSynced: () => void;
+  /** Syncing cannot be started here, so what is known is shown with no button. */
+  off: boolean;
+}
+
+export function HelpCentre({ onSynced, off }: Props) {
   const [source, setSource] = useState<HelpCentreSource | null>(null);
   const [syncing, setSyncing] = useState(false);
   /** How the last sync or the first load went, in words. */
@@ -76,16 +82,20 @@ export function HelpCentre({ onSynced }: { onSynced: () => void }) {
         )}
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <button
-            type="button"
-            onClick={sync}
-            aria-disabled={syncing}
-            disabled={source !== null && !source.sitemapUrl}
-            className="inline-flex h-9 items-center gap-2 rounded-md border border-line-strong px-3 text-ui font-medium hover:bg-accent-wash aria-disabled:cursor-default aria-disabled:text-ink-muted aria-disabled:hover:bg-transparent disabled:cursor-default disabled:text-ink-muted disabled:hover:bg-transparent"
-          >
-            <RefreshCw aria-hidden className={`size-4 ${syncing ? "animate-spin" : ""}`} strokeWidth={1.75} />
-            {syncing ? "Syncing" : "Sync now"}
-          </button>
+          {off ? (
+            <p className="text-ui text-ink-muted">Syncing is off in this demo.</p>
+          ) : (
+            <button
+              type="button"
+              onClick={sync}
+              aria-disabled={syncing}
+              disabled={source !== null && !source.sitemapUrl}
+              className="inline-flex h-9 items-center gap-2 rounded-md border border-line-strong px-3 text-ui font-medium hover:bg-accent-wash aria-disabled:cursor-default aria-disabled:text-ink-muted aria-disabled:hover:bg-transparent disabled:cursor-default disabled:text-ink-muted disabled:hover:bg-transparent"
+            >
+              <RefreshCw aria-hidden className={`size-4 ${syncing ? "animate-spin" : ""}`} strokeWidth={1.75} />
+              {syncing ? "Syncing" : "Sync now"}
+            </button>
+          )}
           <p role="status" className="text-ui text-ink-muted">
             {syncing ? <span className="sr-only">Syncing the help centre</span> : note}
           </p>

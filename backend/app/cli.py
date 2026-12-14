@@ -38,6 +38,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "fetch":
             settings = _settings(args, database=False)
             return _fetch(settings, args.dir, args.accept_changes)
+        if args.command == "eval" and args.update_readme:
+            return _update_readme(args.reports)
         settings = _settings(args)
         if args.command == "seed-demo":
             return _seed_demo(settings, args.dir, args.accept_changes)
@@ -153,6 +155,12 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--corpus", type=Path, default=corpus.DEFAULT_DIRECTORY)
     run.add_argument("--questions", type=Path, default=evaluation.QUESTIONS)
     run.add_argument("--reports", type=Path, default=evaluation.REPORTS)
+    run.add_argument(
+        "--update-readme",
+        action="store_true",
+        help="instead of a run: write the results of the latest full run with real models into "
+        "README.md; needs no keys and no database",
+    )
 
     fetch = commands.add_parser("fetch", help="download and check the sample corpus")
     seed = commands.add_parser(
@@ -481,6 +489,16 @@ def _eval(settings: Settings, args: argparse.Namespace) -> int:
     print(evaluation.markdown(report).split("\n## Threshold")[0])
     print(f"Reports: {markdown_path}\n         {json_path}")
     return 0 if report.complete else 1
+
+
+def _update_readme(reports: Path) -> int:
+    text, report = evaluation.readme_with_results(evaluation.README, reports)
+    evaluation.README.write_bytes(text.encode("utf-8"))
+    if report is None:
+        print(f"No full run with real models in {reports}. The README says so.")
+    else:
+        print(f"The README shows run {report.run_id}.")
+    return 0
 
 
 # Fetch

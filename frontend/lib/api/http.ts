@@ -1,7 +1,7 @@
 // The real client: each ApiClient function against the back end. The `ApiClient` annotation on
 // `api` is the check that none is missing, since the file would not type-check without it.
 import type { ApiClient, UploadUpdate } from "./client";
-import { NotFoundError } from "./errors";
+import { NotFoundError, TooManyRequestsError } from "./errors";
 import { personHeader } from "./person";
 import type { SyncStatus, TracePeriod } from "./types";
 import { visitorHeader } from "./visitor";
@@ -15,7 +15,7 @@ const MOST_TRACES = 1000;
 /** Sent with every request: whom the page asks as, and which browser is asking. */
 const identity = () => ({ ...personHeader(), ...visitorHeader() });
 
-/** What the API said went wrong, or failing that its status. */
+/** What the API said went wrong. A status code means nothing to the reader, so none is shown. */
 function problem(status: number, body: string) {
   try {
     const { detail } = JSON.parse(body) as { detail?: unknown };
@@ -23,7 +23,15 @@ function problem(status: number, body: string) {
   } catch {
     // Not JSON: a proxy's error page, for instance.
   }
-  return `The answering service could not do that (status ${status}).`;
+  return status === 429
+    ? "Too many questions just now. Try again shortly."
+    : "The answering service could not do that. Try again shortly.";
+}
+
+/** The `Retry-After` header as the API sends it, in seconds. */
+function seconds(header: string | null) {
+  const wait = Number(header);
+  return wait > 0 && Number.isFinite(wait) ? wait : null;
 }
 
 /** `gone` lists the statuses that mean the thing asked for is not there. */
@@ -38,6 +46,9 @@ async function request<T>(path: string, init: RequestInit = {}, gone = [404]): P
     throw new Error(UNREACHABLE);
   }
   if (!response.ok) {
+    if (response.status === 429) {
+      throw new TooManyRequestsError(problem(429, body), seconds(response.headers.get("retry-after")));
+    }
     const Failure = gone.includes(response.status) ? NotFoundError : Error;
     throw new Failure(problem(response.status, body));
   }
@@ -122,4 +133,5 @@ export const api: ApiClient = {
   getSearchableDocuments: (personId) => request(`/access/people/${id(personId)}/documents`),
   listPeople: () => request("/people"),
   getConnections: () => request("/connections"),
+  getAbout: () => request("/about"),
 };

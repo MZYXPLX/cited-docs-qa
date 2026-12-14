@@ -2,6 +2,24 @@
 
 One entry per working session, newest first. Workers add theirs on their branch at the end of each session.
 
+## 14 Dec 2026: M5c README showcase pass, worker
+
+- **Did:** rewrote `README.md` (what it is, a Mermaid request path, design choices, evals block, keyless and keyed quickstarts; Slack and "Deploying the demo" kept, now collapsed). Command, setting and route reference moved to the new `docs/architecture.md`. New `cited eval --update-readme` writes the newest finished, full, real-model report between two marker comments, with no keys or database; a test fails if the README and the reports differ. `read_reports` now serves both it and `GET /eval/runs`.
+- **Checked:** `ruff check`, `ruff format --check`, `pytest` (272 passed). From a clean copy of the folder with its own throwaway database: every keyless README command, including `npm ci`, `npm run dev` (asked a question in the browser), the front-end checks, the smoke eval, and `docker compose up --build`.
+- **Not checked:** `git clone` (workers run no git); the Mermaid diagram has not been rendered (the check in the browser was refused), so look at it on the pull request; nothing that needs a key or a Slack workspace.
+- **Stopped at:** branch `m5-demo-screens`, not committed. Database stopped. Next step: PM review.
+- **For the PM:** fill in the live demo line (an HTML comment near the top of the README). The README is about 870 words outside code and collapsed parts: the pitch takes about two minutes, the quickstart more. `VOYAGE_API_URL` is missing from `backend/.env.example`. The repository has no licence file, which is the owner's choice.
+
+## 14 Dec 2026: M5b part 2, demo-mode states on the screens, worker
+
+- **Did:** `getAbout` in the data layer (`lib/api`, real and sample). In demo mode Documents has no upload zone or Sync button, and Settings is read only for everyone, group ticks included, each with one note linking to the root README's "Run locally". The demo user switcher still works. A 429 from `POST /ask` shows the server's words in a calm notice, keeps the question in the box, and with `Retry-After` holds the Ask button and the example questions until then. No screen shows a status code.
+- **Sample data:** `NEXT_PUBLIC_MOCK_DEMO=1` (in `.env.development.local`) behaves as the demo, with a limit of 3 questions a minute.
+- **Checked:** lint, typecheck, build. In the browser on sample data: demo mode on for Documents, Settings and Ask (simulated 429, and the button coming back) in light and dark at 1280 and 390 px; demo mode off at 1280 light and 390 dark; no sideways scroll at 390.
+- **Not checked:** nothing against a running API.
+- **Stopped at:** branch `m5-demo-screens`, not committed. Next step: PM review.
+- **For the PM, to do (back end):** add `expose_headers=["Retry-After"]` to the CORS middleware in `backend/app/main.py`. Without it a browser cannot read the header from another origin, so against the real API the notice shows but the Ask button never waits.
+- **For the PM, note:** until `/about` answers, Documents briefly shows its usual controls; the API still refuses the writes. The env table in `frontend/README.md` does not list `NEXT_PUBLIC_MOCK_DEMO` (READMEs left alone).
+
 ## 14 Dec 2026: M5a demo mode and deploy config, back end, worker
 
 - **Did, demo mode (`DEMO_MODE`, off by default; `app/demo.py`):** every write but `POST /ask` is refused with 403 (in the middleware, so a new route is closed until opened, and an upload is refused before it is read). `POST /ask` refuses with 429 a question over 400 characters, past 10 per visitor or 60 in all per 10 minutes (with `Retry-After`), or once the day's traces (UTC, every channel) reach 1 dollar; limits are `DEMO_*` settings. Migration `0006` adds `traces.visitor_id` from `X-Visitor-Id`; in demo mode the trace list, summary and detail show only that visitor's, never eval, and the administrator sees no more. Traces older than 30 days are deleted **at start-up and every 6 hours while the API runs** (no `cited prune`). `GET /about` returns `demoMode`, `writesEnabled`, `repositoryUrl`.
