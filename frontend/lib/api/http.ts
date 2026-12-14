@@ -9,4 +9,9 @@ export const api: ApiClient = {
   getAskOverview: notConnected,
   ask: notConnected,
   getSourcePassage: notConnected,
+  listDocuments: notConnected,
+  getFirstChunks: notConnected,
+  uploadDocuments: notConnected,
+  getSource: notConnected,
+  syncSource: notConnected,
 };

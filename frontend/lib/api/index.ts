@@ -1,5 +1,5 @@
 // The one data layer. Screens import from here and nowhere deeper.
-import type { ApiClient } from "./types";
+import type { ApiClient, UploadUpdate } from "./types";
 
 export type * from "./types";
 
@@ -21,4 +21,24 @@ export async function ask(question: string) {
 
 export async function getSourcePassage(chunkId: string) {
   return (await client()).getSourcePassage(chunkId);
+}
+
+export async function listDocuments() {
+  return (await client()).listDocuments();
+}
+
+export async function getFirstChunks(documentId: string) {
+  return (await client()).getFirstChunks(documentId);
+}
+
+export async function uploadDocuments(files: File[], onUpdate: (update: UploadUpdate) => void) {
+  return (await client()).uploadDocuments(files, onUpdate);
+}
+
+export async function getSource() {
+  return (await client()).getSource();
+}
+
+export async function syncSource() {
+  return (await client()).syncSource();
 }
