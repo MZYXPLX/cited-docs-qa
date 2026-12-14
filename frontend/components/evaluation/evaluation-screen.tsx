@@ -25,6 +25,9 @@ export function EvaluationScreen() {
   const index = runs ? Math.max(0, runs.findIndex((run) => run.runId === pickedId)) : 0;
   const run = runs?.[index] ?? null;
   const runId = run?.runId ?? null;
+  // Scores are only comparable between runs of the same questions with the same kind of models.
+  const previous =
+    runs?.slice(index + 1).find((other) => other.mode === run?.mode && other.subset === run?.subset) ?? null;
 
   useEffect(() => {
     if (!runId) return;
@@ -81,7 +84,12 @@ export function EvaluationScreen() {
         {runs && run ? (
           <>
             <RunHistory runs={runs} selected={run} onSelect={setPickedId} />
-            <ScoreCards run={run} previous={runs[index + 1] ?? null} />
+            {run.mode === "fake" && (
+              <p className="mt-4 text-ui text-ink-muted">
+                This run used stand-in models. It checks that the evaluation works, not how good the answers are.
+              </p>
+            )}
+            <ScoreCards run={run} previous={previous} />
             {detail && (
               // The last table stays in place, faded, while another run loads.
               <div className={detail.runId === run.runId ? "" : "opacity-60"}>

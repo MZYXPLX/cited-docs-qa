@@ -1,6 +1,7 @@
 """Settings read from the environment, or from a local `.env` file."""
 
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, Field, SecretStr, model_validator
@@ -28,6 +29,15 @@ DEFAULT_PRICES = {
     "fake-words-v1": ModelPrice(input=0),
     "fake-answerer-v1": ModelPrice(input=0),
     "fake-judge-v1": ModelPrice(input=0),
+}
+
+# What the Settings screen calls each answer model, and what it says about it.
+ANSWER_MODEL_LABELS = {
+    "claude-haiku-5-5": ("Claude Haiku 5.5", "Quicker and cheaper."),
+    "claude-sonnet-5-5": (
+        "Claude Sonnet 5.5",
+        "A larger model: slower, and costs more for each question.",
+    ),
 }
 
 
@@ -91,6 +101,22 @@ class Settings(BaseSettings):
     crawler_max_pages: int = Field(default=50, gt=0)
     crawler_max_bytes: int = Field(default=10_000_000, gt=0)
 
+    # What the web screens show.
+    organisation: str = "Corvale Freight"  # an invented company
+    # Questions offered on the Ask screen. When empty, some are taken from the eval set, for as
+    # long as the documents that answer them are in the library.
+    example_questions: tuple[str, ...] = ()
+    upload_max_bytes: int = Field(default=20_000_000, gt=0)
+    # The help centre the Documents screen can sync. `help_centre_prefix` keeps only the paths
+    # that start with it.
+    help_centre_sitemap_url: str | None = None
+    help_centre_prefix: str | None = None
+    eval_reports_dir: Path | None = None  # when empty, evals/reports in this repository
+
+    # Not used yet (the Slack bot is still to come). The Settings screen says if they are set.
+    slack_bot_token: SecretStr | None = None
+    slack_app_token: SecretStr | None = None
+
     @model_validator(mode="after")
     def check_chunk_sizes(self) -> "Settings":
         if not self.chunk_overlap_tokens < self.chunk_target_tokens <= self.chunk_max_tokens:
@@ -111,6 +137,20 @@ class Settings(BaseSettings):
         if embedding_model.startswith("fake-"):
             return self.fake_answer_threshold
         return self.answer_threshold
+
+
+class WebSettings(BaseSettings):
+    """Needed while the application is being built, so kept apart from the settings that
+    cannot do without a database."""
+
+    model_config = Settings.model_config
+
+    cors_origins: str = "http://localhost:3000"  # several are separated by commas
+
+    def origins(self) -> list[str]:
+        return [
+            origin.strip().rstrip("/") for origin in self.cors_origins.split(",") if origin.strip()
+        ]
 
 
 @lru_cache

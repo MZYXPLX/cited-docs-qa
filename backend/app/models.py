@@ -92,3 +92,20 @@ class Trace(Base):
     generate_ms: Mapped[float] = mapped_column(default=0)
     check_ms: Mapped[float] = mapped_column(default=0)
     retrieved_chunks: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
+
+
+class SavedAnswerSettings(Base):
+    """What was saved on the Settings screen. One row at most; without it the configuration
+    applies."""
+
+    __tablename__ = "answer_settings"
+
+    id: Mapped[int] = mapped_column(primary_key=True)  # always 1
+    model: Mapped[str]
+    confidence_threshold: Mapped[float]
+    # A threshold only means something for the embedding model it was chosen with.
+    embedding_model: Mapped[str]
+    top_k: Mapped[int]
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )

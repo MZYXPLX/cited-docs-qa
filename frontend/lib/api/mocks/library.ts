@@ -1,12 +1,6 @@
 // The invented document library. It lives in memory, so reloading the page resets it.
-import type {
-  DocumentChunk,
-  DocumentKind,
-  HelpCentreSource,
-  LibraryDocument,
-  SyncResult,
-  UploadUpdate,
-} from "../types";
+import type { SyncResult, UploadUpdate } from "../client";
+import type { DocumentChunk, DocumentKind, HelpCentreSource, LibraryDocument } from "../types";
 import { findChunk, findDocument } from "./documents";
 
 /** How long a new document stays in "processing". */

@@ -6,7 +6,7 @@ import { dayMonth, time } from "@/components/documents/format";
 import type { LatencyBucket, TraceStats } from "@/lib/api";
 
 const HEIGHT = 220;
-const EDGE = { top: 12, right: 36, bottom: 26, left: 40 };
+const EDGE = { top: 12, right: 36, bottom: 26, left: 52 }; // room for "0.25 s"
 const PLOT_HEIGHT = HEIGHT - EDGE.top - EDGE.bottom;
 const TOOLTIP_WIDTH = 160;
 
@@ -81,7 +81,9 @@ export function LatencyChart({ stats }: { stats: TraceStats }) {
   const readout = point
     ? `${when(point, bucket)}: ${
         point.p50Ms === null
-          ? "no questions"
+          ? point.questions === 0
+            ? "no questions"
+            : `no replies to ${count(point.questions, "question")}`
           : `p50 ${duration(point.p50Ms)}, p95 ${duration(point.p95Ms!)}, ${count(point.questions, "question")}`
       }`
     : "";

@@ -1,29 +1,42 @@
 """What the API sends and receives.
 
-Names and fields follow `frontend/lib/api/types.ts`, so that the types generated from the OpenAPI
-schema can take that file's place. Fields are camelCase on the wire. None has a default, so
-that the generated types have no optional ones.
+The front end's types are generated from the OpenAPI schema these make (`npm run gen:api`), so
+a change here is a change to the screens' types. Fields are camelCase on the wire. None of the
+replies' fields has a default, so that the generated types have no optional ones.
+
+A choice between a few values is a named alias (`type X = ...`), which gives it a name of its
+own in the schema and so in TypeScript.
 """
 
 import uuid
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from pydantic.alias_generators import to_camel
 
-Stage = Literal["embed", "retrieve", "generate", "check"]
-Channel = Literal["web", "slack", "cli", "eval"]
+type Stage = Literal["embed", "retrieve", "generate", "check"]
+STAGES: tuple[str, ...] = get_args(Stage.__value__)  # in the order they run
+type Channel = Literal["web", "slack", "cli", "eval"]
 # "error": the question was asked but no reply could be made. Only traces have it.
-TraceOutcome = Literal["answered", "unknown", "error"]
-TracePeriod = Literal["today", "7d", "30d"]
-DocumentKind = Literal["pdf", "help-page", "markdown", "html"]
+type TraceOutcome = Literal["answered", "unknown", "error"]
+type TracePeriod = Literal["today", "7d", "30d"]
+type DocumentKind = Literal["pdf", "help-page", "markdown", "html"]
+type QuestionType = Literal["answerable", "unanswerable"]
+type Verdict = Literal["correct", "partial", "wrong"]
 
 
 class ApiModel(BaseModel):
     model_config = ConfigDict(
         alias_generator=to_camel, validate_by_name=True, validate_by_alias=True
     )
+
+
+class ApiError(ApiModel):
+    detail: str
+
+
+# Asking
 
 
 QuestionText = Annotated[
@@ -35,7 +48,7 @@ class AskRequest(ApiModel):
     question: QuestionText
     model: str | None = Field(
         default=None,
-        description="One of the offered answer models. Leave out for the default model.",
+        description="One of the offered answer models. Leave out for the one in the settings.",
     )
 
 
@@ -100,7 +113,7 @@ class Refusal(ApiModel):
     trace: TraceSummary
 
 
-AskResult = Annotated[Answer | Refusal, Field(discriminator="status")]
+type AskResult = Annotated[Answer | Refusal, Field(discriminator="status")]
 
 
 class SourcePassage(ApiModel):
@@ -118,6 +131,94 @@ class SourcePassage(ApiModel):
     before: str
     text: str
     after: str
+
+
+# Documents
+
+
+class DocumentSummary(ApiModel):
+    document_id: uuid.UUID
+    title: str
+    kind: DocumentKind
+    source: str = Field(
+        description="File name for an uploaded file, address for a help-centre or web page."
+    )
+
+
+class ExampleQuestion(ApiModel):
+    id: str
+    text: str
+
+
+class AskOverview(ApiModel):
+    organisation: str
+    documents: list[DocumentSummary] = Field(description="Those that can be quoted from.")
+    example_questions: list[ExampleQuestion]
+
+
+class ReadyStatus(ApiModel):
+    state: Literal["ready"]
+
+
+class ProcessingStatus(ApiModel):
+    state: Literal["processing"]
+
+
+class FailedStatus(ApiModel):
+    state: Literal["failed"]
+    reason: str
+
+
+type DocumentStatus = Annotated[
+    ReadyStatus | ProcessingStatus | FailedStatus, Field(discriminator="state")
+]
+
+
+class Extent(ApiModel):
+    unit: Literal["page", "section"]
+    count: int
+
+
+class LibraryDocument(DocumentSummary):
+    extent: Extent | None = Field(description="Null until the document has been read.")
+    chunk_count: int | None
+    size_bytes: int
+    added_at: datetime
+    last_synced_at: datetime | None
+    status: DocumentStatus
+
+
+class DocumentChunk(ApiModel):
+    chunk_id: uuid.UUID
+    page: int | None
+    heading: str | None
+    text: str
+
+
+class UploadResult(ApiModel):
+    document_id: uuid.UUID
+    status: Literal["ready", "processing"] = Field(
+        description="`ready` when the same text was already in the library."
+    )
+
+
+class HelpCentreSource(ApiModel):
+    sitemap_url: str | None = Field(description="Null when no help centre is set up.")
+    pages_found: int
+    last_synced_at: datetime | None
+
+
+class SyncStatus(ApiModel):
+    """The latest sync of the help centre, since the API started."""
+
+    state: Literal["idle", "running", "done", "failed"]
+    new_pages: int
+    failed_pages: int
+    reason: str | None = Field(description="Why the sync failed.")
+    source: HelpCentreSource
+
+
+# Traces
 
 
 class RetrievedChunk(ApiModel):
@@ -150,5 +251,145 @@ class TraceDetail(TraceRecord):
     retrieved: list[RetrievedChunk]
 
 
-class Error(ApiModel):
-    detail: str
+class LatencyBucket(ApiModel):
+    start: datetime
+    questions: int
+    p50_ms: int | None = Field(description="Null when nothing was replied to.")
+    p95_ms: int | None
+
+
+class TraceStats(ApiModel):
+    """Every channel but eval. Percentiles are the nearest rank, over questions that got a
+    reply."""
+
+    questions: int
+    p50_ms: int | None
+    p95_ms: int | None
+    average_cost_usd: float | None
+    total_cost_usd: float
+    bucket: Literal["hour", "day"]
+    latency: list[LatencyBucket]
+
+
+# Evaluation
+
+
+class Share(ApiModel):
+    hits: int
+    of: int
+
+
+class EvalScores(ApiModel):
+    recall_at5: Share
+    mrr: float
+    answer_accuracy: Share
+    citation_match: Share
+    refusal_precision: Share
+    refusal_recall: Share
+
+
+class EvalRun(ApiModel):
+    run_id: str
+    started_at: datetime
+    commit: str
+    model: str
+    change: str
+    question_count: int
+    cost_usd: float
+    scores: EvalScores
+    mode: Literal["real", "fake"] = Field(
+        description="`fake` runs used stand-in models: their scores say nothing about quality."
+    )
+    subset: Literal["full", "smoke"]
+
+
+class EvalResult(ApiModel):
+    question_id: str
+    question: str
+    type: QuestionType
+    expected_document: str | None
+    rank: int | None
+    refused: bool
+    verdict: Verdict | None
+    quotes_verified: bool | None
+    trace: TraceSummary
+
+
+class EvalRunDetail(EvalRun):
+    results: list[EvalResult]
+
+
+class EvalQuote(ApiModel):
+    chunk_id: str | None
+    document_title: str | None
+    quote: str
+    verified: bool
+
+
+class EvalRetrievedChunk(RetrievedChunk):
+    text: str
+    expected: bool
+
+
+class EvalQuestionDetail(EvalResult):
+    expected_answer: str
+    actual_answer: str | None
+    quotes: list[EvalQuote]
+    retrieved: list[EvalRetrievedChunk]
+    judge_reason: str
+
+
+# Settings
+
+
+class AnswerSettings(ApiModel):
+    model: str
+    confidence_threshold: float = Field(ge=0, le=1)
+    top_k: int = Field(ge=1, le=50)
+
+
+class AnswerModel(ApiModel):
+    model_id: str
+    name: str
+    note: str
+
+
+class AnswerSettingsOverview(ApiModel):
+    settings: AnswerSettings
+    models: list[AnswerModel]
+
+
+class AccessGroup(ApiModel):
+    group_id: str
+    name: str
+
+
+class Person(ApiModel):
+    person_id: str
+    name: str
+    group_ids: list[str]
+
+
+class AccessDocument(DocumentSummary):
+    group_ids: list[str]
+
+
+class AccessOverview(ApiModel):
+    groups: list[AccessGroup]
+    people: list[Person]
+    documents: list[AccessDocument]
+
+
+class SlackConnection(ApiModel):
+    connected: bool
+
+
+class ServiceKey(ApiModel):
+    variable: str
+    service: str
+    is_set: bool = Field(description="The value itself is never sent.")
+
+
+class Connections(ApiModel):
+    slack: SlackConnection
+    keys: list[ServiceKey]

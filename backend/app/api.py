@@ -5,26 +5,29 @@ The operation ids match the method names of the front end's `ApiClient`.
 
 import logging
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from functools import lru_cache
-from pathlib import PurePosixPath
-from typing import Annotated, Any, get_args
+from typing import Annotated, Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import answer_settings
 from app.answer import AnswerPipeline, UnknownModel, build_pipeline
+from app.api_library import shown_source
 from app.claude import ClaudeError
 from app.config import get_settings
 from app.db import get_engine, get_session
 from app.embeddings import EmbeddingError
 from app.models import Chunk, Document, Trace
 from app.schemas import (
+    STAGES,
+    ApiError,
     AskRequest,
     AskResult,
     Channel,
-    Error,
     RetrievedChunk,
     SourcePassage,
     Stage,
@@ -33,17 +36,18 @@ from app.schemas import (
     TraceDetail,
     TracePeriod,
     TraceRecord,
+    TraceStats,
 )
+from app.stats import Asked, since, summarise
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
 _ASK_ERRORS = {
-    status.HTTP_400_BAD_REQUEST: {"model": Error},
-    status.HTTP_503_SERVICE_UNAVAILABLE: {"model": Error},
+    status.HTTP_400_BAD_REQUEST: {"model": ApiError},
+    status.HTTP_503_SERVICE_UNAVAILABLE: {"model": ApiError},
 }
-_NOT_FOUND = {status.HTTP_404_NOT_FOUND: {"model": Error}}
-_PERIOD_DAYS = {"7d": 7, "30d": 30}
+_NOT_FOUND = {status.HTTP_404_NOT_FOUND: {"model": ApiError}}
 
 
 @lru_cache
@@ -61,8 +65,12 @@ def get_pipeline() -> AnswerPipeline:
 @router.post("/ask", operation_id="ask", response_model=AskResult, responses=_ASK_ERRORS)
 def ask(request: AskRequest, pipeline: Annotated[AnswerPipeline, Depends(get_pipeline)]) -> Any:
     """A cited answer, or "I don't know" with the closest passages."""
+    with Session(pipeline.engine) as session:
+        tuning = answer_settings.current(session, pipeline.settings, pipeline.embedder.model)
     try:
-        return pipeline.ask(request.question, channel="web", model=request.model).result
+        return pipeline.ask(
+            request.question, channel="web", model=request.model, tuning=tuning
+        ).result
     except UnknownModel as error:
         raise HTTPException(400, str(error)) from error
     except EmbeddingError as error:
@@ -99,8 +107,7 @@ def get_source_passage(
         document_id=document.id,
         document_title=document.title,
         document_kind=document.kind,
-        # A local file is stored by its full path, of which only the name is anyone's business.
-        source=document.url or PurePosixPath(document.source).name,
+        source=shown_source(document),
         page=chunk.page,
         heading=chunk.heading_path,
         before=before,
@@ -122,9 +129,21 @@ def surrounding(content: str, start: int, end: int, chars: int) -> tuple[str, st
     return before.strip(), after.strip()
 
 
+def get_zone(
+    tz: Annotated[
+        str, Query(description="IANA time zone that days and hours are counted in.")
+    ] = "UTC",
+) -> ZoneInfo:
+    try:
+        return ZoneInfo(tz)
+    except (ZoneInfoNotFoundError, ValueError, OSError) as error:
+        raise HTTPException(400, "Unknown time zone.") from error
+
+
 @router.get("/traces", operation_id="listTraces")
 def list_traces(
     session: Annotated[Session, Depends(get_session)],
+    zone: Annotated[ZoneInfo, Depends(get_zone)],
     period: TracePeriod | None = None,
     channel: Annotated[
         Channel | None, Query(description="Leave out for every channel but eval.")
@@ -135,14 +154,34 @@ def list_traces(
     query = select(Trace).order_by(Trace.created_at.desc(), Trace.id).limit(limit)
     query = query.where(Trace.channel == channel if channel else Trace.channel != "eval")
     if period:
-        now = datetime.now(UTC)
-        since = (
-            now.replace(hour=0, minute=0, second=0, microsecond=0)
-            if period == "today"
-            else now - timedelta(days=_PERIOD_DAYS[period])
-        )
-        query = query.where(Trace.created_at >= since)
+        query = query.where(Trace.created_at >= since(period, zone, datetime.now(UTC)))
     return [TraceRecord(**_record(trace)) for trace in session.scalars(query)]
+
+
+# Before the route for one trace, which would otherwise take "summary" for an id.
+@router.get("/traces/summary", operation_id="getTraceSummary")
+def get_trace_summary(
+    session: Annotated[Session, Depends(get_session)],
+    zone: Annotated[ZoneInfo, Depends(get_zone)],
+    period: TracePeriod,
+) -> TraceStats:
+    """Totals and latency over a period, for every channel but eval."""
+    now = datetime.now(UTC)
+    traces = session.scalars(
+        select(Trace).where(Trace.channel != "eval", Trace.created_at >= since(period, zone, now))
+    )
+    asked = []
+    for trace in traces:
+        record = _record(trace)
+        asked.append(
+            Asked(
+                at=trace.created_at,
+                ms=sum(record["latency_ms"].model_dump().values()),
+                cost_usd=record["cost_usd"],
+                replied=trace.outcome != "error",
+            )
+        )
+    return summarise(asked, period, zone, now)
 
 
 @router.get("/traces/{trace_id}", operation_id="getTrace", responses=_NOT_FOUND)
@@ -154,7 +193,7 @@ def get_trace(
         raise HTTPException(404, "No such trace.")
     return TraceDetail(
         **_record(trace),
-        stages=[_stage(trace, stage) for stage in get_args(Stage)],
+        stages=[_stage(trace, stage) for stage in STAGES],
         retrieved=[
             RetrievedChunk(rank=rank, **entry)
             for rank, entry in enumerate(trace.retrieved_chunks, start=1)
@@ -163,16 +202,15 @@ def get_trace(
 
 
 def _record(trace: Trace) -> dict[str, Any]:
-    stages = get_args(Stage)
     return {
         "trace_id": trace.id,
         "asked_at": trace.created_at,
         "question": trace.question,
         "channel": trace.channel,
         "outcome": trace.outcome,
-        "cost_usd": sum(getattr(trace, f"{stage}_cost_usd") for stage in stages),
+        "cost_usd": sum(getattr(trace, f"{stage}_cost_usd") for stage in STAGES),
         "latency_ms": StageLatency(
-            **{stage: round(getattr(trace, f"{stage}_ms")) for stage in stages}
+            **{stage: round(getattr(trace, f"{stage}_ms")) for stage in STAGES}
         ),
     }
 

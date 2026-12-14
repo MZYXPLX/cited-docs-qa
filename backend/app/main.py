@@ -1,21 +1,31 @@
-"""The API application."""
+"""The API application.
+
+There is no sign-in yet, so it must not be reachable from the public internet. What it does
+have keeps other web pages in the same browser from using it: the front end's origin is the only
+one allowed to read its replies, and no other origin may change anything.
+"""
 
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 
-from fastapi import Depends, FastAPI, Response, status
+from fastapi import Depends, FastAPI, Request, Response, status
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy import text
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.api import router
-from app.config import get_settings
+from app import api, api_evals, api_library, api_settings
+from app.config import WebSettings, get_settings
 from app.db import get_session
 
 logger = logging.getLogger(__name__)
+
+ORIGINS = WebSettings().origins()
+_SAFE_METHODS = ("GET", "HEAD", "OPTIONS")
 
 
 @asynccontextmanager
@@ -25,7 +35,39 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="cited-docs-qa", lifespan=lifespan)
-app.include_router(router)
+for module in (api, api_library, api_evals, api_settings):
+    app.include_router(module.router)
+
+
+@app.middleware("http")
+async def refuse_writes_from_elsewhere(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    """A browser names the page's origin on every write, including the uploads that it sends
+    without asking first. Programs that are not browsers send none."""
+    origin = request.headers.get("origin")
+    own = f"{request.url.scheme}://{request.url.netloc}"
+    if request.method not in _SAFE_METHODS and origin and origin not in (*ORIGINS, own):
+        return JSONResponse({"detail": "This origin may not make changes."}, status_code=403)
+    return await call_next(request)
+
+
+# Added last, so that it wraps the check above.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=ORIGINS,
+    allow_methods=["GET", "POST", "PUT"],
+    allow_headers=["content-type"],
+)
+
+
+@app.exception_handler(OperationalError)
+async def database_unreachable(request: Request, error: OperationalError) -> JSONResponse:
+    logger.error("The database could not be reached: %s", type(error.orig).__name__)
+    return JSONResponse(
+        {"detail": "The database is not reachable."},
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+    )
 
 
 class Health(BaseModel):

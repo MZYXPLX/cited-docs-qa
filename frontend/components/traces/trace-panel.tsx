@@ -6,7 +6,7 @@ import { cost, duration, location, seconds, totalMs, usd } from "@/components/as
 import { dateTime } from "@/components/documents/format";
 import { PanelHeader, SidePanel } from "@/components/shell/side-panel";
 import { getTrace, type Stage, type TraceDetail, type TraceRecord } from "@/lib/api";
-import { CHANNELS, OutcomeLabel } from "./labels";
+import { ASKED, OutcomeLabel } from "./labels";
 
 const STAGES: Record<Stage, string> = { embed: "Embed", retrieve: "Retrieve", generate: "Generate", check: "Check" };
 
@@ -45,7 +45,7 @@ function PanelBody({ trace }: { trace: TraceRecord }) {
       <PanelHeader title={trace.question} closeLabel="Close trace">
         <Dialog.Description className="mt-0.5 flex flex-wrap gap-x-3 font-mono text-meta text-ink-muted">
           <span>{dateTime(trace.askedAt)}</span>
-          <span>asked on {CHANNELS[trace.channel]}</span>
+          <span>{ASKED[trace.channel]}</span>
         </Dialog.Description>
         <p className="mt-2 text-ui">
           <OutcomeLabel outcome={trace.outcome} />
@@ -128,7 +128,8 @@ function Detail({ detail }: { detail: TraceDetail }) {
 
       <section aria-label="Retrieved passages" className="mt-6">
         <h3 className="px-1 text-ui font-semibold">Retrieved passages</h3>
-        <ol className="mt-2 rounded-sm border border-line bg-surface px-4">
+        {detail.retrieved.length === 0 && <p className="mt-2 px-1 text-ui text-ink-muted">Nothing was retrieved.</p>}
+        <ol className="mt-2 rounded-sm border border-line bg-surface px-4 empty:hidden">
           {detail.retrieved.map((chunk) => (
             <li key={chunk.chunkId} className="flex gap-3 border-b border-line py-2.5 last:border-b-0">
               <span className="w-4 shrink-0 pt-px font-mono text-meta text-ink-muted">{chunk.rank}</span>

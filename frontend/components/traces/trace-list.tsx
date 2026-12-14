@@ -4,7 +4,7 @@ import { useState } from "react";
 import { cost, count, seconds } from "@/components/ask/format";
 import { dayMonth, time } from "@/components/documents/format";
 import type { Channel, TracePeriod, TraceRecord } from "@/lib/api";
-import { CHANNELS, OutcomeLabel, OUTCOMES } from "./labels";
+import { CHANNELS, LISTED_CHANNELS, OutcomeLabel, OUTCOMES } from "./labels";
 
 const PAGE = 25;
 const CONTROL = "h-9 rounded-md border border-line-strong bg-surface text-ui";
@@ -54,9 +54,9 @@ export function TraceList({ period, traces, openId, onOpen }: Props) {
             className={`${CONTROL} flex-1 px-2 @md:flex-none`}
           >
             <option value="all">All channels</option>
-            {Object.entries(CHANNELS).map(([value, label]) => (
+            {LISTED_CHANNELS.map((value) => (
               <option key={value} value={value}>
-                {label}
+                {CHANNELS[value]}
               </option>
             ))}
           </select>

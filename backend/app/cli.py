@@ -5,8 +5,6 @@ import argparse
 import logging
 import sys
 from collections import Counter
-from collections.abc import Iterator
-from dataclasses import replace
 from pathlib import Path
 
 from pydantic import ValidationError
@@ -14,16 +12,15 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import OperationalError, ProgrammingError
 from sqlalchemy.orm import Session
 
-from app import corpus, evaluation
+from app import answer_settings, corpus, evaluation
 from app.answer import build_pipeline
 from app.claude import ClaudeError
 from app.config import Settings, get_settings
-from app.crawl import CrawlError, PageFailure, PoliteClient, crawl_sitemap
+from app.crawl import CrawlError, PoliteClient
 from app.db import get_engine
 from app.embeddings import EmbeddingError, get_embedder
-from app.ingest import Ingestor, Outcome, ingest_path
+from app.ingest import Ingestor, ingest_path, ingest_sitemap
 from app.loaders import LoaderError
-from app.loaders.html import load_html
 from app.models import Chunk, Document
 from app.schemas import Answer, Passage
 from app.search import Hit, hybrid_search
@@ -146,8 +143,12 @@ def _ingest(settings: Settings, target: str, max_pages: int | None, prefix: str 
         return _fail(f"--prefix must be a path starting with '/', not '{prefix}'.")
     ingestor = Ingestor(get_engine(), get_embedder(settings), settings)
     if target.startswith(("http://", "https://")):
-        outcomes = _from_sitemap(
-            ingestor, settings, target, max_pages or settings.crawler_max_pages, prefix
+        outcomes = ingest_sitemap(
+            ingestor,
+            PoliteClient(settings),
+            target,
+            max_pages=max_pages or settings.crawler_max_pages,
+            prefix=prefix,
         )
     else:
         outcomes = ingest_path(ingestor, Path(target))
@@ -166,26 +167,6 @@ def _ingest(settings: Settings, target: str, max_pages: int | None, prefix: str 
     summary = ", ".join(f"{counts[s]} {s}" for s in ("added", "updated", "unchanged", "failed"))
     print(f"\n{summary}. Embedding tokens: {tokens}.")
     return 1 if counts["failed"] else 0
-
-
-def _from_sitemap(
-    ingestor: Ingestor, settings: Settings, url: str, max_pages: int, prefix: str | None
-) -> Iterator[Outcome]:
-    client = PoliteClient(settings)
-    for page in crawl_sitemap(client, url, max_pages=max_pages, prefix=prefix):
-        if isinstance(page, PageFailure):
-            yield ingestor.record_failure(
-                source=page.url, title=page.url, kind="help-page", reason=page.reason, url=page.url
-            )
-            continue
-        try:
-            loaded = load_html(page.content, source=page.url, fallback_title=page.url)
-        except LoaderError as error:
-            yield ingestor.record_failure(
-                source=page.url, title=page.url, kind="help-page", reason=str(error), url=page.url
-            )
-            continue
-        yield ingestor.ingest(replace(loaded, kind="help-page", url=page.url))
 
 
 # Search and stats
@@ -279,7 +260,9 @@ def _ask(settings: Settings, question: str, model: str | None, fake: bool) -> in
     if fake:
         settings = settings.model_copy(update={"embedder": "fake", "answerer": "fake"})
     pipeline = build_pipeline(get_engine(), settings)
-    outcome = pipeline.ask(question, channel="cli", model=model)
+    with Session(pipeline.engine) as session:
+        tuning = answer_settings.current(session, settings, pipeline.embedder.model)
+    outcome = pipeline.ask(question, channel="cli", model=model, tuning=tuning)
     reply = outcome.result
 
     if isinstance(reply, Answer):

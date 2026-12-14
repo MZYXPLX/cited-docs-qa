@@ -123,15 +123,27 @@ Model names and prices are in `backend/app/config.py`.
 
 ### API
 
+**There is no sign-in yet, so do not expose the API publicly.** Keep it on your own machine until protection arrives (milestone M5): anyone who can reach it can spend money on your keys, add documents and change settings. Docker Compose publishes it on `127.0.0.1` only. In a browser, only the front end's origin may read its replies or change anything (`CORS_ORIGINS`, by default `http://localhost:3000`), which stops other web pages from using it but is not sign-in.
+
 With the API running, its routes are listed at <http://localhost:8000/docs>.
 
-| Request | Returns |
+| Request | Does |
 |---|---|
-| `POST /ask` with `{"question": "..."}`, and optionally `"model"` | An answer with citations, or "I don't know" with the closest passages. `status` says which. |
+| `POST /ask` with `{"question": "..."}`, and optionally `"model"` | Answers with citations, or says "I don't know" with the closest passages. `status` says which. |
 | `GET /passages/{chunk_id}` | A cited passage with the text before and after it |
-| `GET /traces` and `GET /traces/{id}` | What each question cost and how long each stage took |
+| `GET /overview/ask` | The organisation's name, the documents and some questions to try |
+| `GET /documents`, `GET /documents/{id}/chunks` | The library, and how one document begins |
+| `POST /documents` with a `file` | Adds a PDF, Markdown or HTML file and indexes it in the background. A file with the same name replaces the earlier one. |
+| `GET /source`, `POST /source/sync`, `GET /source/sync` | The help centre: what is known of it, read it again, and how that is going |
+| `GET /eval/runs`, `/eval/runs/{run}`, `/eval/runs/{run}/questions/{question}` | The reports in `evals/reports/` |
+| `GET /traces`, `/traces/summary`, `/traces/{id}` | What each question cost and how long each stage took |
+| `GET /settings`, `PUT /settings` | The answer model, the "I don't know" threshold and how many passages the model reads |
+| `GET /connections` | Which service keys are set, never their values |
+| `GET /access` | Placeholder groups: access is not enforced yet |
 
-There is no sign-in yet, so keep the API on your own machine: anyone who can reach `/ask` spends money on your keys.
+Saved settings are used by the web page and by `cited ask`. They win over `ANSWER_MODEL`, `ANSWER_THRESHOLD` and `SEARCH_TOP_K`, except that a threshold saved while another embedding model was in use is ignored. Eval runs use the environment, not the saved settings.
+
+To show your own organisation and questions, set `ORGANISATION` and `EXAMPLE_QUESTIONS` (a JSON list) in `backend/.env`. To let the Documents screen sync a help centre, set `HELP_CENTRE_SITEMAP_URL` and, to keep only part of it, `HELP_CENTRE_PREFIX`.
 
 ### Evaluate
 
@@ -167,9 +179,23 @@ npm ci
 npm run dev
 ```
 
-Then open <http://localhost:3000>. Checks, also from `frontend/`:
+Then open <http://localhost:3000>. Out of the box `npm run dev` shows invented sample data and needs no back end (`NEXT_PUBLIC_USE_MOCKS=1` in `frontend/.env.development`).
+
+To use your own API instead, make `frontend/.env.development.local`, which is not kept in git:
 
 ```sh
+NEXT_PUBLIC_USE_MOCKS=0
+NEXT_PUBLIC_API_URL=http://localhost:8000
+```
+
+Start the API (above), then start `npm run dev` again. To see it all work without keys, put `EMBEDDER=fake` and `ANSWERER=fake` in `backend/.env` before you start the API, and ingest some documents. A production build (`npm run build`) uses the API unless `NEXT_PUBLIC_USE_MOCKS=1` is set when it is built.
+
+The screens read everything through `frontend/lib/api`. Its types in `types.ts` are generated from the API's OpenAPI schema, never written by hand: after changing `backend/app/schemas.py`, run `npm run gen:api` here (or `make gen-api` from the root). CI fails if they are out of date.
+
+Checks, also from `frontend/`:
+
+```sh
+npm run check:api
 npm run lint
 npm run typecheck
 npm run build

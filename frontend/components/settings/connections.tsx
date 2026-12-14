@@ -4,7 +4,7 @@ import { Check, CircleDashed } from "lucide-react";
 import Link from "next/link";
 import { count } from "@/components/ask/format";
 import { dateTime } from "@/components/documents/format";
-import { getConnections, getSource, type ServiceKey } from "@/lib/api";
+import { getConnections, getSource, type HelpCentreSource, type ServiceKey } from "@/lib/api";
 import { Pending } from "./pending";
 import { useLoad } from "./use-load";
 
@@ -28,19 +28,7 @@ export function Connections() {
             {!data.slack.connected && <p className="mt-1 text-ui text-ink-muted">Connecting is not available yet.</p>}
           </Connection>
 
-          <Connection name="Help centre" on status={`Synced ${dateTime(source.data.lastSyncedAt)}`}>
-            <p className="flex flex-wrap gap-x-4 font-mono text-meta">
-              <span className="break-all">{source.data.sitemapUrl}</span>
-              <span className="text-ink-muted">{count(source.data.pagesFound, "page")} found</span>
-            </p>
-            <p className="mt-1 text-ui text-ink-muted">
-              Sync it from{" "}
-              <Link href="/documents" className="rounded-sm text-accent underline underline-offset-2">
-                Documents
-              </Link>
-              .
-            </p>
-          </Connection>
+          <HelpCentreConnection source={source.data} />
 
           <div className="p-4">
             <h3 className="text-ui font-semibold">Service keys</h3>
@@ -59,6 +47,35 @@ export function Connections() {
         />
       )}
     </section>
+  );
+}
+
+function HelpCentreConnection({ source: { sitemapUrl, pagesFound, lastSyncedAt } }: { source: HelpCentreSource }) {
+  if (!sitemapUrl) {
+    return (
+      <Connection name="Help centre" on={false} status="Not set up">
+        <p className="text-ui text-ink-muted">Its sitemap address is set on the server.</p>
+      </Connection>
+    );
+  }
+  return (
+    <Connection
+      name="Help centre"
+      on={lastSyncedAt !== null}
+      status={lastSyncedAt ? `Synced ${dateTime(lastSyncedAt)}` : "Not synced yet"}
+    >
+      <p className="flex flex-wrap gap-x-4 font-mono text-meta">
+        <span className="break-all">{sitemapUrl}</span>
+        <span className="text-ink-muted">{count(pagesFound, "page")} found</span>
+      </p>
+      <p className="mt-1 text-ui text-ink-muted">
+        Sync it from{" "}
+        <Link href="/documents" className="rounded-sm text-accent underline underline-offset-2">
+          Documents
+        </Link>
+        .
+      </p>
+    </Connection>
   );
 }
 
