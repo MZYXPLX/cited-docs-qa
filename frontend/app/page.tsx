@@ -1,7 +1,5 @@
+import { AskScreen } from "@/components/ask/ask-screen";
+
 export default function Home() {
-  return (
-    <main>
-      <h1>cited-docs-qa</h1>
-    </main>
-  );
+  return <AskScreen />;
 }
