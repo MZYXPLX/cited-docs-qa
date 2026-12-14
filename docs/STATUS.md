@@ -7,7 +7,7 @@ Keep this page short and true. Only the PM edits it; workers log their work in `
 ## Where we are
 
 - **Phase:** back end. M0 and S1 done; M1 and M2 built, their exit checks wait on the API keys.
-- **Current milestone:** M3 Connect screens + Slack + tracing.
+- **Current milestone:** M4 Freshness + permissions (M3 built; its exit check waits on keys and Slack).
 - **Scope:** cited document Q&A (web + Slack) with evals and tracing; details in `CLAUDE.md`.
 - **Working mode (D15):** the PM runs the project to completion, approves screens and settles defaults; the owner is asked only for actions only they can take.
 
@@ -16,8 +16,10 @@ Keep this page short and true. Only the PM edits it; workers log their work in `
 | Task | Branch | Prompt issued | State |
 |---|---|---|---|
 | M1: schema, loaders, chunking, embeddings, hybrid search, CLI, corpus sources | `m1-ingest` | 14 Dec 2026 | merged (PR #6); exit check waits on the Voyage key |
-| M2: answer pipeline, citation check, "I don't know", traces, API, 56-question eval | `m2-answers` | 14 Dec 2026 | in review: PM checks passed (ruff, 149 tests); real eval waits on both keys |
-| M3a: connect the screens to the API | `m3-connect` | 14 Dec 2026 | prompted (built on `m2-answers`) |
+| M2: answer pipeline, citation check, "I don't know", traces, API, 56-question eval | `m2-answers` | 14 Dec 2026 | merged (PR #7); real eval waits on both keys |
+| M3a: connect the screens to the API | `m3-connect` | 14 Dec 2026 | merged (PR #8) |
+| M3b: Slack bot, passage links on the web page | `m3-slack` | 14 Dec 2026 | in review (PR #9): PM checks passed (ruff, 210 tests, front-end checks) |
+| M4: freshness and access by group | `m4-access` | 14 Dec 2026 | prompted (built on `m3-slack`, Opus) |
 
 States: prompted, in review, accepted, rejected.
 
@@ -29,14 +31,14 @@ States: prompted, in review, accepted, rejected.
 
 ## Next
 
-1. M1 (worker). Built and tested with a fake embedder; the exit check (ingest the sample corpus, CLI search) needs the Voyage key.
-2. M2 needs the Anthropic key.
-3. M3 connects the screens to the API: replace hand-written `frontend/lib/api/types.ts` with generated types, fill in `http.ts`.
+1. M4 (worker): freshness and access by group (D12, D16).
+2. M5: showcase, hosting, README, demo.
+3. Exit checks for M1 to M3 once the owner adds the keys and a Slack workspace: real ingest and search, full eval with numbers in the README, the same question on the web and in Slack.
 
 ## Known issues
 
-- **Production build has no data before M3.** `next build` does not read `.env.development`, so a deployed front end says the service is not connected until the API exists.
-- **Settings defaults to confirm in M2 and M4:** the threshold scale (shown 0 to 1 on sample data) and that a document no group has been given is visible to nobody.
+- **The API has no sign-in** (D12). It must not be exposed publicly until M5 adds an access gate.
+- **Threshold 0.35 is uncalibrated** until a real eval run; the README explains the sweep.
 
 ## Risks
 
