@@ -1,0 +1,72 @@
+import type { ApiClient, Refusal } from "../types";
+import { chunks, documents, findChunk, findDocument, organisation, quoteFrom } from "./documents";
+import { preparedResults } from "./results";
+
+/** Long enough to see the searching state. */
+const ASK_DELAY_MS = 1200;
+const PASSAGE_DELAY_MS = 200;
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const words = (text: string) => text.toLowerCase().replace(/['’]/g, "").match(/[a-z0-9]+/g) ?? [];
+
+const sameQuestion = (a: string, b: string) => words(a).join(" ") === words(b).join(" ");
+
+const COMMON_WORDS = new Set(
+  "the and for can what how does will with are you your our when should long much many get any about from this that there have has need".split(
+    " ",
+  ),
+);
+
+/** A typed question with no prepared result gets "I don't know" and the nearest passages by shared words. */
+function unmatched(question: string): Refusal {
+  const asked = new Set(words(question).filter((w) => w.length > 2 && !COMMON_WORDS.has(w)));
+  const closest = chunks
+    .map((chunk) => ({ chunk, shared: new Set(words(chunk.text).filter((w) => asked.has(w))).size }))
+    .sort((a, b) => b.shared - a.shared)
+    .slice(0, 2)
+    .map(({ chunk }) => quoteFrom(chunk.chunkId, chunk.text));
+
+  return {
+    status: "unknown",
+    question: { text: question },
+    reason:
+      "This preview only has prepared answers for the example questions. These passages share the most words with yours.",
+    closest,
+    trace: { costUsd: 0.001, latencyMs: { embed: 85, retrieve: 45, generate: 560, check: 0 } },
+  };
+}
+
+export const api: ApiClient = {
+  async getAskOverview() {
+    return {
+      organisation,
+      documents,
+      exampleQuestions: preparedResults.map(({ id, result }) => ({ id, text: result.question.text })),
+    };
+  },
+
+  async ask(question) {
+    await wait(ASK_DELAY_MS);
+    const prepared = preparedResults.find(({ result }) => sameQuestion(result.question.text, question));
+    return prepared ? prepared.result : unmatched(question);
+  },
+
+  async getSourcePassage(chunkId) {
+    await wait(PASSAGE_DELAY_MS);
+    const { documentId, page, heading, before, text, after } = findChunk(chunkId);
+    const { title, kind, source } = findDocument(documentId);
+    return {
+      chunkId,
+      documentId,
+      documentTitle: title,
+      documentKind: kind,
+      source,
+      page,
+      heading,
+      before,
+      text,
+      after,
+    };
+  },
+};

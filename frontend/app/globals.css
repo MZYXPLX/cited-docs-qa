@@ -1,1 +1,188 @@
 @import "tailwindcss";
+
+/*
+ * Design tokens. The rule behind the type: serif is for words that come from the
+ * documents (answers and quotes), sans is for the interface and your own words,
+ * mono is for machine details (file, page, cost, time).
+ *
+ * Colour rule: the highlighter marks evidence only. A passage that is close but
+ * does not answer the question gets the grey "near" wash instead.
+ */
+
+/* Each colour is written once as light-dark(light, dark). */
+:root {
+  color-scheme: light dark;
+
+  --canvas: light-dark(#f6f7f8, #121518);
+  --surface: light-dark(#ffffff, #1a1e23);
+  --ink: light-dark(#1a1f24, #e7e9ec);
+  --ink-muted: light-dark(#505a65, #a7b0ba);
+  --line: light-dark(#dbe0e5, #2d333a);
+  --line-strong: light-dark(#7d8894, #717b87);
+  --accent: light-dark(#1c4a87, #9bbdf0);
+  --accent-ink: light-dark(#ffffff, #0f1a2c);
+  --accent-wash: light-dark(#e5ecf7, #1f2b3f);
+  --highlight: light-dark(#ffe58a, #5e4b0c);
+  --highlight-soft: light-dark(#fff3c2, #3a3112);
+  --near: light-dark(#e3e7eb, #303740);
+  --scrim: light-dark(rgb(23 30 38 / 0.42), rgb(0 0 0 / 0.62));
+
+  --header-height: 6rem;
+}
+
+/* The toggle in the header overrides the system setting. */
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+@media (width >= 48rem) {
+  :root {
+    --header-height: 3.5rem;
+  }
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-wash: var(--accent-wash);
+  --color-highlight: var(--highlight);
+  --color-highlight-soft: var(--highlight-soft);
+  --color-near: var(--near);
+  --color-scrim: var(--scrim);
+
+  --font-sans: var(--font-plex-sans), system-ui, sans-serif;
+  --font-serif: var(--font-newsreader), Georgia, serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+}
+
+@theme {
+  /* Type scale */
+  --text-meta: 0.75rem;
+  --text-meta--line-height: 1.5;
+  --text-ui: 0.875rem;
+  --text-ui--line-height: 1.5;
+  --text-body: 1rem;
+  --text-body--line-height: 1.55;
+  --text-quote: 1.0625rem;
+  --text-quote--line-height: 1.6;
+  --text-question: 1.25rem;
+  --text-question--line-height: 1.4;
+  --text-answer: 1.25rem;
+  --text-answer--line-height: 1.7;
+  --text-answer-lg: 1.375rem;
+  --text-answer-lg--line-height: 1.7;
+  --text-display: 2rem;
+  --text-display--line-height: 1.15;
+  --text-display-lg: 2.5rem;
+  --text-display-lg--line-height: 1.1;
+
+  /* Spacing: 4px steps, plus the two fixed widths. The panel width is a spacing
+     token so that both w-panel and pr-panel exist. */
+  --spacing: 0.25rem;
+  --spacing-panel: 29rem;
+  --container-reading: 42rem;
+
+  /* Radii: nothing is pill-shaped */
+  --radius-*: initial;
+  --radius-sm: 0.1875rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.75rem;
+
+  /* Motion, only in answer to something the person did */
+  --animate-sweep: sweep 1.3s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  --animate-fade-in: fade-in 160ms ease-out;
+  --animate-fade-out: fade-out 140ms ease-in;
+  --animate-side-in: side-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-side-out: side-out 150ms ease-in;
+  --animate-sheet-in: sheet-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-sheet-out: sheet-out 160ms ease-in;
+
+  @keyframes sweep {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(300%);
+    }
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes fade-out {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes side-in {
+    from {
+      transform: translateX(100%);
+    }
+  }
+  @keyframes side-out {
+    to {
+      transform: translateX(100%);
+    }
+  }
+  @keyframes sheet-in {
+    from {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes sheet-out {
+    to {
+      transform: translateY(100%);
+    }
+  }
+}
+
+@layer base {
+  body {
+    min-height: 100dvh;
+    background-color: var(--canvas);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: var(--accent);
+    color: var(--accent-ink);
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: default;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 1ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 1ms !important;
+    }
+  }
+}

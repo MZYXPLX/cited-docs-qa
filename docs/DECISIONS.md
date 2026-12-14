@@ -16,8 +16,8 @@ To change a decision, edit its row. If it changes a rule, update `CLAUDE.md` in 
 | D6 | Core sources: PDF, Markdown/HTML, help-centre sitemap crawl. Google Drive is a stretch goal. | 14 Dec 2026 |
 | D7 | Tracing in our own `traces` table plus a Traces screen; Langfuse export optional later. | 14 Dec 2026 |
 | D8 | Public-facing, so the no-vibe-coded-look rules apply to the UI and README. | 14 Dec 2026 |
-| D13 | The PM makes repo decisions and does all git and GitHub work (branches, commits, pushes, PRs, merges, squash-merge into `main`). Workers edit files only. | 14 Dec 2026 |
 | D9 | Screens first: all screens built with invented data (milestone S1) and approved by the owner before retrieval work. | 14 Dec 2026 |
+| D13 | The PM makes repo decisions and does all git and GitHub work (branches, commits, pushes, PRs, merges, squash-merge into `main`). Workers edit files only. | 14 Dec 2026 |
 
 ## Defaults awaiting confirmation
 
@@ -26,6 +26,7 @@ To change a decision, edit its row. If it changes a rule, update `CLAUDE.md` in 
 | D10 | Sample corpus for demo and evals | A public, freely licensed handbook (e.g. GitLab handbook pages) plus a public help centre | M1 |
 | D11 | Front-end hosting | Vercel (free tier); back end on Fly.io or Render | M5 |
 | D12 | Sign-in for the web page | None until M4; then simple email magic link or a demo user switcher | M4 |
+| D14 | Product name shown in the app | "Cited Docs"; the invented sample company is "Corvale Freight" | S1 approval |
 
 ## Rejected or superseded
 

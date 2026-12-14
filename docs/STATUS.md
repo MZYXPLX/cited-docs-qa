@@ -14,7 +14,7 @@ Keep this page short and true. Only the PM edits it; workers log their work in `
 
 | Task | Branch | Prompt issued | State |
 |---|---|---|---|
-| S1 step 1: design tokens, app shell, data layer, Ask and "I don't know" | `s1-screens` | 14 Dec 2026 | prompted |
+| S1 step 1: design tokens, app shell, data layer, Ask and "I don't know" | `s1-screens` | 14 Dec 2026 | in review: PM checks passed, waiting on the owner's approval of the look |
 
 States: prompted, in review, accepted, rejected.
 
@@ -27,13 +27,14 @@ S1 steps: 1) tokens, shell, data layer, Ask, "I don't know"; 2) Documents; 3) Ev
 
 ## Next
 
-1. S1 step 1 in review: PM checks it in the browser, then the owner approves the look.
+1. S1 step 1: the owner approves the look (pull request open). On approval, merge and start step 2 (Documents). Step 2 also hides the Next.js dev badge (`devIndicators: false`), which covers a corner of the phone sheet.
 2. S1 steps 2 to 4.
 3. M1 needs the Voyage key; M2 needs the Anthropic key. The owner adds both last; workers build against fakes until then.
 
 ## Known issues
 
-- **Typecheck on a clean checkout.** `tsc --noEmit` cannot see Next.js generated route types; fixed in S1 step 1 by `next typegen && tsc --noEmit`.
+- **Typecheck on a clean checkout.** `tsc --noEmit` could not see Next.js generated route types; fixed on `s1-screens` by `next typegen && tsc --noEmit` (closes on merge).
+- **Production build has no data before M3.** `next build` does not read `.env.development`, so a deployed front end says the service is not connected until the API exists. Matters only if the front end is deployed before M3.
 
 ## Risks
 
