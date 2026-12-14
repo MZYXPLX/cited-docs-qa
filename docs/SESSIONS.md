@@ -2,6 +2,24 @@
 
 One entry per working session, newest first. Workers add theirs on their branch at the end of each session.
 
+## 14 Dec 2026: S1 step 2, worker
+
+- **Did:** the Documents screen at `/documents`: library (table, or a list when narrow) with search, kind filter and sort, empty and no-match states, drag-and-drop and button upload with per-file progress, retry and dismiss, help-centre source with "Sync now", and a detail panel with metadata and first passages. New data layer calls `listDocuments`, `getFirstChunks`, `uploadDocuments`, `getSource`, `syncSource` (mocks in `lib/api/mocks/library.ts`, stubs in `http.ts`). `devIndicators: false`. `lint`, `typecheck` and `build` pass.
+- **Checked in the browser:** 1280 px and 390 px, light and dark: upload with progress and failures, retry, sync adding a page that goes from processing to ready, detail panel (Escape closes it and focus returns), sort, filter, search, the empty library (emptied by a temporary line, since removed), no sideways scroll, no console errors while the server ran. The Ask source panel still opens, highlights and returns focus. Files were sent with scripted drop and change events, not the system file chooser. Screenshots: `s1-step2-*.jpg` in the shared notes folder.
+- **Left:** PM review.
+- **Stopped at:** branch `s1-documents`, not committed. Next step: PM review.
+- **For the PM, choices to review:**
+  - The dialog shell of the source panel moved to `components/shell/side-panel.tsx`, so both panels share it.
+  - The column the step calls "chunks" is labelled "Passages", the word the Ask screen already uses.
+  - A fourth kind, `html`, for uploaded HTML files; "help page" stays for pages from the sitemap.
+  - In the mock, a PDF with "scan" in its name fails as a scanned PDF, and retrying it fails again. The screen says so under the drop zone. A file of another type is refused with no retry.
+  - A file that fails to upload is listed under Uploads only, not added to the library. The one failed row in the library is a help page that returned "page not found".
+  - The library has 11 invented documents. Ask now lists the 10 that are ready, so both screens agree.
+  - Default sort is newest sync first, so new uploads appear at the top.
+  - When the panel is open or the space is narrow, the table drops Kind, Length and Passages before it turns into a list.
+  - New tokens: `--danger` (failures only) and `--container-library`.
+  - No "Open document" button in the detail panel; the one on the source panel still does nothing.
+
 ## 14 Dec 2026: S1 step 1, worker
 
 - **Did:** design tokens and light/dark theme (`app/globals.css`), top bar with theme toggle, data layer `lib/api` with mocks behind `NEXT_PUBLIC_USE_MOCKS=1`, Ask screen, source panel, "I don't know" state, four placeholder pages, favicon, `typecheck` script, `.claude/launch.json`. Added `radix-ui` and `lucide-react`. `lint`, `typecheck` and `build` pass, all mock quotes match their source text, and theme colours meet WCAG AA (calculated).

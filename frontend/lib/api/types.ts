@@ -1,14 +1,59 @@
 // Hand-written until the API exists (S1). M3 replaces this file with types
 // generated from FastAPI's OpenAPI schema.
 
-export type DocumentKind = "pdf" | "help-page";
+export type DocumentKind = "pdf" | "help-page" | "markdown" | "html";
 
 export interface DocumentSummary {
   documentId: string;
   title: string;
   kind: DocumentKind;
-  /** File name for a PDF, address for a help-centre page. */
+  /** File name for an uploaded file, address for a help-centre page. */
   source: string;
+}
+
+export type DocumentStatus =
+  | { state: "ready" }
+  | { state: "processing" }
+  | { state: "failed"; reason: string };
+
+/** A document as the library shows it. */
+export interface LibraryDocument extends DocumentSummary {
+  /** Pages for a PDF, sections for everything else. Null until it has been read. */
+  extent: { unit: "page" | "section"; count: number } | null;
+  chunkCount: number | null;
+  sizeBytes: number;
+  /** ISO 8601. */
+  addedAt: string;
+  /** ISO 8601 time of the last successful read, or null if it has not happened yet. */
+  lastSyncedAt: string | null;
+  status: DocumentStatus;
+}
+
+export interface DocumentChunk {
+  chunkId: string;
+  page: number | null;
+  heading: string | null;
+  text: string;
+}
+
+/** News about one file passed to `uploadDocuments`, found by its position in that list. */
+export type UploadUpdate = { index: number } & (
+  | { state: "uploading"; /** 0 to 1. */ progress: number }
+  | { state: "done" }
+  | { state: "failed"; reason: string; retryable: boolean }
+);
+
+/** The help centre, read from its sitemap. */
+export interface HelpCentreSource {
+  sitemapUrl: string;
+  pagesFound: number;
+  /** ISO 8601. */
+  lastSyncedAt: string;
+}
+
+export interface SyncResult {
+  source: HelpCentreSource;
+  newPages: number;
 }
 
 export interface Question {
@@ -100,4 +145,10 @@ export interface ApiClient {
   getAskOverview(): Promise<AskOverview>;
   ask(question: string): Promise<AskResult>;
   getSourcePassage(chunkId: string): Promise<SourcePassage>;
+  listDocuments(): Promise<LibraryDocument[]>;
+  /** The opening chunks of one document, in reading order. */
+  getFirstChunks(documentId: string): Promise<DocumentChunk[]>;
+  uploadDocuments(files: File[], onUpdate: (update: UploadUpdate) => void): Promise<void>;
+  getSource(): Promise<HelpCentreSource>;
+  syncSource(): Promise<SyncResult>;
 }

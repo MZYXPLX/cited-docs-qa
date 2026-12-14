@@ -1,5 +1,6 @@
 import type { ApiClient, Refusal } from "../types";
-import { chunks, documents, findChunk, findDocument, organisation, quoteFrom } from "./documents";
+import { chunks, findChunk, findDocument, organisation, quoteFrom } from "./documents";
+import { currentSource, listRecords, openingChunks, sync, uploadOne } from "./library";
 import { preparedResults } from "./results";
 
 /** Long enough to see the searching state. */
@@ -41,7 +42,8 @@ export const api: ApiClient = {
   async getAskOverview() {
     return {
       organisation,
-      documents,
+      // Only documents that have been read can be quoted.
+      documents: listRecords().filter((document) => document.status.state === "ready"),
       exampleQuestions: preparedResults.map(({ id, result }) => ({ id, text: result.question.text })),
     };
   },
@@ -69,4 +71,23 @@ export const api: ApiClient = {
       after,
     };
   },
+
+  async listDocuments() {
+    return listRecords();
+  },
+
+  async getFirstChunks(documentId) {
+    await wait(PASSAGE_DELAY_MS);
+    return openingChunks(documentId);
+  },
+
+  async uploadDocuments(files, onUpdate) {
+    await Promise.all(files.map((file, index) => uploadOne(file, index, onUpdate)));
+  },
+
+  async getSource() {
+    return currentSource();
+  },
+
+  syncSource: sync,
 };

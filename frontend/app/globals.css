@@ -26,6 +26,8 @@
   --highlight-soft: light-dark(#fff3c2, #3a3112);
   --near: light-dark(#e3e7eb, #303740);
   --scrim: light-dark(rgb(23 30 38 / 0.42), rgb(0 0 0 / 0.62));
+  /* Only for something that went wrong, always next to words that say what. */
+  --danger: light-dark(#a3271b, #f2a89e);
 
   --header-height: 6rem;
 }
@@ -60,6 +62,7 @@
   --color-highlight-soft: var(--highlight-soft);
   --color-near: var(--near);
   --color-scrim: var(--scrim);
+  --color-danger: var(--danger);
 
   --font-sans: var(--font-plex-sans), system-ui, sans-serif;
   --font-serif: var(--font-newsreader), Georgia, serif;
@@ -87,11 +90,12 @@
   --text-display-lg: 2.5rem;
   --text-display-lg--line-height: 1.1;
 
-  /* Spacing: 4px steps, plus the two fixed widths. The panel width is a spacing
+  /* Spacing: 4px steps, plus the fixed widths. The panel width is a spacing
      token so that both w-panel and pr-panel exist. */
   --spacing: 0.25rem;
   --spacing-panel: 29rem;
   --container-reading: 42rem;
+  --container-library: 64rem;
 
   /* Radii: nothing is pill-shaped */
   --radius-*: initial;
